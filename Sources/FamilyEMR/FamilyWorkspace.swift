@@ -93,7 +93,7 @@ enum Sheet: Identifiable {
     }
   }
 }
-@MainActor @Observable final class State {
+@MainActor @Observable final class FamilyWorkspace {
   var book = Household()
   var selected: UUID?
   var tab = SectionID.overview

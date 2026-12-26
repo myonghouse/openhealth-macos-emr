@@ -21,7 +21,7 @@ struct FormFrame<Body: View>: View {
   }
 }
 struct Unlock: View {
-  let s: State
+  let s: FamilyWorkspace
   @State private var password = ""
   @State private var confirm = ""
   @State private var error = ""
@@ -51,7 +51,7 @@ struct Unlock: View {
           error = ""
           busy = true
           let pass = password
-          let url = State.location
+          let url = FamilyWorkspace.location
           let session = s.session
           Task {
             defer { busy = false }
@@ -76,7 +76,7 @@ struct Unlock: View {
   }
 }
 struct MemberForm: View {
-  let s: State
+  let s: FamilyWorkspace
   var prior: Member? = nil
   @State private var name = ""
   @State private var relation = ""
@@ -136,7 +136,7 @@ let soapLabels = [
   t("Subjective", "주관적 증상"), t("Objective", "객관적 소견"), t("Assessment", "평가"), t("Plan", "계획"),
 ]
 struct Editor: View {
-  let s: State
+  let s: FamilyWorkspace
   let p: Member
   let k: Kind
   let prior: Entry?
@@ -230,14 +230,38 @@ struct Editor: View {
     }.interactiveDismissDisabled()
   }
 }
+private struct HistoryItem: View {
+  let row: Entry
+  let previous: Bool
+  var body: some View {
+    if previous {
+      Divider()
+      Text(t("Previous version", "이전 버전") + " · " + row.title).bold()
+    }
+    Text(row.date.formatted() + (row.closed ? t(" · Closed", " · 종료") : ""))
+      .foregroundStyle(.secondary)
+    if let m = row.metric { Text(num(row.value) + " " + m.unit).font(.title2.bold()) }
+    if let visit = row.visit {
+      ForEach(soapLabels.indices, id: \.self) { i in
+        if !visit.fields[i].isEmpty {
+          Text(soapLabels[i]).font(.headline)
+          Text(visit.fields[i]).textSelection(.enabled)
+        }
+      }
+    }
+    Text(row.note).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+    Text(t("Saved ", "저장 시각 ") + row.recorded.formatted()).font(.caption).foregroundStyle(
+      .secondary)
+  }
+}
 struct Detail: View {
-  let s: State
+  let s: FamilyWorkspace
   let p: Member
   let e: Entry
   @State private var error = ""
   @State private var confirm = false
   var body: some View {
-    let history = p.history.filter { $0.id == e.id }.reversed()
+    let history = Array(p.history.filter { $0.id == e.id }.reversed())
     let action =
       e.closed
       ? t("Reopen", "다시 열기")
@@ -250,25 +274,8 @@ struct Detail: View {
       }
       ScrollView {
         VStack(alignment: .leading, spacing: 14) {
-          ForEach(Array(history.enumerated()), id: \.offset) { i, row in
-            if i > 0 {
-              Divider()
-              Text(t("Previous version", "이전 버전") + " · " + row.title).bold()
-            }
-            Text(row.date.formatted() + (row.closed ? t(" · Closed", " · 종료") : ""))
-              .foregroundStyle(.secondary)
-            if let m = row.metric { Text(num(row.value) + " " + m.unit).font(.title2.bold()) }
-            if let visit = row.visit {
-              ForEach(soapLabels.indices, id: \.self) { i in
-                if !visit.fields[i].isEmpty {
-                  Text(soapLabels[i]).font(.headline)
-                  Text(visit.fields[i]).textSelection(.enabled)
-                }
-              }
-            }
-            Text(row.note).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
-            Text(t("Saved ", "저장 시각 ") + row.recorded.formatted()).font(.caption).foregroundStyle(
-              .secondary)
+          ForEach(history.indices, id: \.self) { i in
+            HistoryItem(row: history[i], previous: i > 0)
           }
         }
       }.frame(height: 245)
@@ -294,7 +301,7 @@ struct Detail: View {
   }
 }
 struct Exchange: View {
-  let s: State
+  let s: FamilyWorkspace
   let p: Member
   @State private var endpoint = ""
   @State private var token = ""

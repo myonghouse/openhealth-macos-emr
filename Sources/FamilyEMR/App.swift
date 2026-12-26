@@ -4,7 +4,7 @@ import Combine
 import SwiftUI
 
 @main @MainActor struct FamilyApp: App {
-  @State private var state = State()
+  @State private var state = FamilyWorkspace()
   @NSApplicationDelegateAdaptor(Delegate.self) private var delegate
   var body: some Scene {
     Window("OpenHealth Family", id: "chart") {
@@ -41,7 +41,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
   func applicationShouldRestoreApplicationState(_ app: NSApplication) -> Bool { false }
 }
 struct Root: View {
-  @Bindable var s: State
+  @Bindable var s: FamilyWorkspace
   @Environment(\.scenePhase) var phase
   @State private var monitor: Any?
   private let clock = Timer.publish(every: 10, on: .main, in: .common).autoconnect()
@@ -164,7 +164,7 @@ struct Avatar: View {
   }
 }
 struct Sidebar: View {
-  @Bindable var s: State
+  @Bindable var s: FamilyWorkspace
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       HStack(spacing: 9) {
@@ -254,7 +254,7 @@ struct Sidebar: View {
   }
 }
 #if DEBUG
-  @MainActor func screenshots(_ s: State) async {
+  @MainActor func screenshots(_ s: FamilyWorkspace) async {
     guard s.demo, let p = s.chart else { exit(1) }
     try? await Task.sleep(for: .milliseconds(1250))
     if let w = NSApp.windows.first(where: { $0.frame.width > 900 }) {

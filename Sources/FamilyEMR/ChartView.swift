@@ -28,7 +28,7 @@ extension View {
   }
 }
 struct PatientChart: View {
-  @Bindable var s: State
+  @Bindable var s: FamilyWorkspace
   let p: Member
   var body: some View {
     VStack(alignment: .leading, spacing: 19) {
@@ -160,7 +160,7 @@ struct RecordRow: View {
   }
 }
 struct Rows: View {
-  let s: State
+  let s: FamilyWorkspace
   let p: Member
   let rows: [Entry]
   var body: some View {
@@ -213,7 +213,7 @@ struct MetricTile: View {
   }
 }
 struct Overview: View {
-  let s: State
+  let s: FamilyWorkspace
   let p: Member
   var body: some View {
     let readings = Dictionary(grouping: p.active(.measurement), by: { $0.metric })
@@ -294,7 +294,7 @@ struct Overview: View {
   }
 }
 struct Timeline: View {
-  let s: State
+  let s: FamilyWorkspace
   let p: Member
   @State private var q = ""
   @State private var filter: Kind?
@@ -329,7 +329,7 @@ struct Timeline: View {
   }
 }
 struct Care: View {
-  let s: State
+  let s: FamilyWorkspace
   let p: Member
   var body: some View {
     ForEach([Kind.followUp, .medication, .allergy, .problem], id: \.self) { kind in
@@ -343,7 +343,7 @@ struct Care: View {
 }
 struct Trends: View {
   @State private var range = 0
-  @Bindable var s: State
+  @Bindable var s: FamilyWorkspace
   let p: Member
   var body: some View {
     let rows = p.readings(s.metric).filter { range == 0 || $0.date >= days(-range) }
@@ -381,7 +381,7 @@ struct Trends: View {
   }
 }
 struct Imaging: View {
-  let s: State
+  let s: FamilyWorkspace
   let p: Member
   var body: some View {
     let installed =
