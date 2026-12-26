@@ -4,6 +4,10 @@
 
 A personal family chart for macOS 14 or later. Keep a separate history for each person, record visits, follow measurements over time and prepare for the next appointment. English and Korean are supported. SwiftUI uses native toolbar controls and Liquid Glass on macOS 26+, with a material fallback.
 
+[Download the macOS installer](https://github.com/myonghouse/openhealth-macos-emr/releases/latest/download/OpenHealth-Family-macOS.dmg) · [Release notes and checksums](https://github.com/myonghouse/openhealth-macos-emr/releases/latest)
+
+Open the disk image and drag **OpenHealth Family** to Applications. The universal build supports Apple silicon and Intel.
+
 ![Sample family overview](docs/overview.png)
 
 ## Try the sample family
@@ -30,9 +34,9 @@ Select **Personal workspace**, choose a unique passphrase of at least 12 charact
 
 ## Connections
 
-[OpenHealth for Mac](https://github.com/myonghouse/openhealth-macos-app) supplies the pinned FHIRKit client. Enter an authorized HTTPS FHIR base URL, an optional session token and the exact Patient ID. The client also permits loopback HTTP for development. Choose Observation, Encounter, ImagingStudy, DiagnosticReport, Condition or MedicationRequest. Confirm the identity in the preview before linking the patient. A matching date of birth alone does not establish identity.
+[OpenHealth for Mac](https://github.com/myonghouse/openhealth-macos-app) supplies the pinned FHIRKit client. Enter an authorized HTTPS FHIR base URL, an optional session token and the exact Patient ID. The client also permits loopback HTTP for development. Choose Observation, Encounter, ImagingStudy, DiagnosticReport, Condition or MedicationRequest. Confirm the identity in the preview before linking the patient. A matching date of birth alone does not establish identity. If names differ, verify the patient independently and re-enter the exact ID. A profile or record change invalidates an open preview.
 
-Imports are read-only local snapshots. The app records selected fields, source identifiers and import time. It never writes to FHIR. The preview reports omitted records. Unsupported dates, excluded statuses and invalid values may be omitted. Each request is limited to 20 pages, 1,000 records and 8 MiB of decoded resource JSON. Downloads stop on conflicting pages. Selected final quantitative observations with recognized LOINC codes and matching units can appear as readings. Other resources remain reference records. They never populate an active medication or problem list automatically. Later corrections, retractions and deletions on the server require independent verification.
+Imports are read-only local snapshots. The app records selected fields, source identifiers and import time. It never writes to FHIR. The preview reports omitted records. Unsupported dates, excluded statuses and invalid values may be omitted. Each request is limited to 20 pages, 1,000 records and 8 MiB of decoded resource JSON. Downloads stop on conflicting pages. Selected final quantitative observations with recognized LOINC codes and matching units can appear as readings. Other resources remain reference records. They never populate an active medication or problem list automatically. Explicit retractions returned during a later import close the matching local entry while preserving history. Missing resources and other remote changes still require independent verification.
 
 **Imaging** shows study notes and FHIR ImagingStudy summaries. It opens the separately installed [OpenHealth Imaging](https://github.com/myonghouse/openhealth-swift-imaging-viewer/releases) app. Select the local DICOM files there and independently check patient identity. This handoff sends no chart data and does not retrieve pixels from a PACS.
 
@@ -44,6 +48,6 @@ After a successful save the prior encrypted file is available as `Family.emr.bac
 
 ## Build and review
 
-Use Xcode 26+ with the macOS SDK. Run `swift test`, then `swift run FamilyEMR`. The [build workflow](https://github.com/myonghouse/openhealth-macos-emr/actions) tests and packages an ad hoc signed universal app for Apple silicon and Intel with `bash scripts/package.sh`. The CI artifact is a development build. Recreate the synthetic screenshots with `bash scripts/screenshots.sh`.
+Use Xcode 26+ with the macOS SDK. Run `swift test`, then `swift run FamilyEMR`. The [build workflow](https://github.com/myonghouse/openhealth-macos-emr/actions) tests and packages an ad hoc signed universal app for Apple silicon and Intel with `bash scripts/package.sh`. The CI artifact is a development build. Use the signed release for installation. Maintainers can run `bash scripts/distribute.sh` with a local Developer ID signing identity in `SIGN_ID` and a Keychain notary profile in `NOTARY_PROFILE`. Recreate the synthetic screenshots with `bash scripts/screenshots.sh`.
 
 [Review notes](docs/review.md) cover interface and behavior checks. This personal, single-user application has no clinical validation, multi-user access controls, chart sign-off or regulatory certification. It is unsuitable as a clinic’s production record system.

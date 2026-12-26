@@ -16,5 +16,6 @@ let package = Package(
     .target(
       name: "ChartKit", dependencies: [.product(name: "FHIRKit", package: "openhealth-macos-app")]),
     .executableTarget(name: "FamilyEMR", dependencies: ["ChartKit"]),
+    .testTarget(name: "WorkspaceTests", dependencies: ["FamilyEMR", "ChartKit"]),
     .testTarget(name: "ChartKitTests", dependencies: ["ChartKit"]),
   ])

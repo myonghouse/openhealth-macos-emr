@@ -45,10 +45,18 @@ public struct Entry: Codable, Identifiable, Equatable, Sendable {
     self.metric = metric
     self.value = value
   }
+  public func matches(_ query: String) -> Bool {
+    let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    return term.isEmpty
+      || ([title, note, source ?? ""] + (visit?.fields ?? [])).contains {
+        $0.localizedCaseInsensitiveContains(term)
+      }
+  }
   public func validated() throws -> Self {
     var e = self
     e.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !e.title.isEmpty, e.title.count <= 240, note.utf8.count <= 32_768,
+    guard date.timeIntervalSinceReferenceDate.isFinite, !e.title.isEmpty, e.title.count <= 240,
+      note.utf8.count <= 32_768,
       kind == .followUp || date <= Date().addingTimeInterval(60)
     else { throw Issue.invalid }
     if let visit {
@@ -83,7 +91,7 @@ public struct Member: Codable, Identifiable, Equatable, Sendable {
     self.relation = relation
     self.birth = birth
     self.contact = contact
-    self.tint = tint
+    self.tint = max(0, tint)
   }
   public var entries: [Entry] {
     var seen = Set<UUID>()
@@ -109,7 +117,8 @@ public struct Household: Codable, Equatable, Sendable {
   public mutating func register(_ person: Member) throws {
     var p = person
     p.name = p.name.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !p.name.isEmpty, p.name.count <= 100, p.relation.count <= 60, p.contact.count <= 200,
+    guard p.tint >= 0, !p.name.isEmpty, p.name.count <= 100, p.relation.count <= 60,
+      p.contact.count <= 200,
       Member.validBirth(p.birth), members.count < 200, self[p.id] == nil, p.history.isEmpty,
       p.link == nil
     else { throw Issue.invalid }
@@ -145,17 +154,22 @@ public struct Household: Codable, Equatable, Sendable {
     fresh.recorded = Date()
     members[index].history.append(fresh)
   }
-  public mutating func merge(_ batch: ImportBatch, into id: UUID) throws {
-    guard !batch.key.isEmpty, id == batch.member,
+  public mutating func merge(_ batch: ImportBatch, into id: UUID, confirming patientID: String = "")
+    throws
+  {
+    guard batch.acceptsConfirmation(patientID), !batch.key.isEmpty, id == batch.member,
       let idx = members.firstIndex(where: { $0.id == id }),
       members[idx].birth == batch.birth, members[idx].link == nil || members[idx].link == batch.key,
       !members.contains(where: { $0.id != id && $0.link == batch.key }), !batch.events.isEmpty
     else { throw Issue.patient }
-    guard members[idx].history.count == batch.baseline else { throw Issue.conflict }
+    guard members[idx] == batch.baseline else { throw Issue.conflict }
     var person = members[idx]
     person.link = batch.key
-    var known = Dictionary(
-      uniqueKeysWithValues: person.entries.compactMap { row in row.source.map { ($0, row) } })
+    var known = [String: Entry]()
+    for item in person.entries {
+      guard let source = item.source else { continue }
+      guard known.updateValue(item, forKey: source) == nil else { throw Issue.conflict }
+    }
     var ids = Set(members.flatMap { $0.history.map(\.id) })
     var sources = Set<String>()
     for candidate in batch.events {

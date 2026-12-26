@@ -25,3 +25,17 @@ The review used a fictional household, generated measurements, a local test file
 Run `swift test` for the chart and storage regressions. The checks cover synthetic imports for six FHIR resource types, mismatched birthdays, stale edits and previews, duplicate links, chart ownership, SOAP note preservation, measurement order, history and encrypted storage. The UI checks are visual and source reviews, not automated end-to-end testing.
 
 Known limits include manual patient confirmation, no reconciliation of deleted remote resources, no live device or PACS connection, a single local passphrase and no independent audit service. The vault backup covers one earlier save. Keep a separate encrypted backup.
+
+## 0.1.0 release regression checks
+
+The release pass added 21 tests to the 18 existing cases. The five groups below cover the main paths and their failure behavior. All fixtures are synthetic. The automated app tests exercise the workspace model, not every mouse or keyboard interaction.
+
+| Area | New assertions |
+| --- | --- |
+| Chart and member ownership | Search every SOAP field, reject invalid time, detect profile changes after preview, require explicit identification for name differences, reject partial application of duplicate sources. |
+| FHIR | Recognize pulse and pressure unit aliases, exclude conflicting units from trends, reject ambiguous timestamps and close a previously imported measurement on explicit retraction. |
+| Storage | Preserve an existing vault during creation, protect the current file on backup failure, avoid recreating a moved file, reopen a previous generation and retry after a wrong passphrase. |
+| App | Isolate sample changes, preserve chart selection while editing, reject a delayed unlock from both entry points, clear the workspace at five minutes, and select a newly registered member. |
+| Distribution | Verify bundle version and icon, both CPU slices, strict signatures, Apple tickets and the downloadable archive checksums. |
+
+Explicit cancellation or entry-in-error on re-import can close a matching record. Missing rows do not prove deletion. The app cannot reconcile changes that the server does not return. Inspect the original record before acting on an import. Changes in an open form are discarded on automatic lock.

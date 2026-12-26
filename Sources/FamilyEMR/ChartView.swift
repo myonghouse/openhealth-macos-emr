@@ -301,7 +301,7 @@ struct Timeline: View {
   var body: some View {
     let rows = p.entries.filter {
       (filter == nil || $0.kind == filter)
-        && (q.isEmpty || ($0.title + " " + $0.note).localizedCaseInsensitiveContains(q))
+        && $0.matches(q)
     }
     VStack(alignment: .leading, spacing: 13) {
       HStack {
@@ -346,7 +346,8 @@ struct Trends: View {
   @Bindable var s: FamilyWorkspace
   let p: Member
   var body: some View {
-    let rows = p.readings(s.metric).filter { range == 0 || $0.date >= days(-range) }
+    let cutoff = range == 0 ? Date.distantPast : days(-range)
+    let rows = p.readings(s.metric).filter { $0.date >= cutoff }
     VStack(alignment: .leading, spacing: 18) {
       HStack {
         Picker(t("Measurement", "측정"), selection: $s.metric) {

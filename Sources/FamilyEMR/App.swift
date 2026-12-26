@@ -30,7 +30,7 @@ import SwiftUI
             if let id = state.selected { state.sheet = .edit(id, .visit, nil) }
           }.keyboardShortcut("n").disabled(state.chart == nil || state.sheet != nil)
           Button(t("Lock chart", "잠그기")) { state.lock() }.keyboardShortcut("l").disabled(
-            state.demo || state.locked)
+            state.demo || state.locked || state.sheet != nil)
         }
       }
   }
@@ -137,7 +137,10 @@ struct Root: View {
         self.monitor = nil
       }
     }
-    .onReceive(clock) { _ in if Date().timeIntervalSince(s.lastAction) > 300 { s.lock() } }
+    .onReceive(clock) { now in s.checkIdle(at: now) }
+    .onReceive(
+      NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.screensDidSleepNotification)
+    ) { _ in s.lock() }
     .onReceive(
       NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willSleepNotification)
     ) { _ in s.lock() }
@@ -152,7 +155,7 @@ struct Avatar: View {
   let p: Member
   var size: CGFloat = 34
   var body: some View {
-    let color = palette[p.tint % palette.count]
+    let color = palette[max(0, p.tint) % palette.count]
     let parts = p.name.split(separator: " ")
     let name =
       parts.count > 1
@@ -220,11 +223,12 @@ struct Sidebar: View {
             $0.id == s.selected || s.query.isEmpty
               || ($0.name + " " + $0.relation).localizedCaseInsensitiveContains(s.query)
           }
-          if people.isEmpty
-            || (!s.query.isEmpty
-              && !people.contains(where: {
-                ($0.name + " " + $0.relation).localizedCaseInsensitiveContains(s.query)
-              }))
+          if s.book.members.isEmpty {
+            Text(t("Add a family member to begin.", "가족을 추가해 시작하세요.")).foregroundStyle(.secondary)
+          } else if !s.query.isEmpty
+            && !people.contains(where: {
+              ($0.name + " " + $0.relation).localizedCaseInsensitiveContains(s.query)
+            })
           {
             Text(t("No matches · active chart stays visible", "일치 항목 없음 · 현재 차트 표시 중"))
               .foregroundStyle(.secondary)

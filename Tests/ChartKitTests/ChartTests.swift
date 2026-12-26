@@ -80,20 +80,20 @@ final class ChartTests: XCTestCase {
     var h = try fixture()
     let snapshot = try await batch(a)
     XCTAssertFalse(snapshot.events.isEmpty)
-    XCTAssertThrowsError(try h.merge(snapshot, into: b.id))
-    try h.merge(snapshot, into: a.id)
+    XCTAssertThrowsError(try h.merge(snapshot, into: b.id, confirming: "demo-1042"))
+    try h.merge(snapshot, into: a.id, confirming: "demo-1042")
     let other = try await batch(b)
-    XCTAssertThrowsError(try h.merge(other, into: b.id))
+    XCTAssertThrowsError(try h.merge(other, into: b.id, confirming: "demo-1042"))
     XCTAssertTrue(h[b.id]!.history.isEmpty)
   }
   func testFHIRReplayAndReadOnly() async throws {
     var h = try fixture()
     let first = try await batch(a)
-    try h.merge(first, into: a.id)
+    try h.merge(first, into: a.id, confirming: "demo-1042")
     let after = h
-    XCTAssertThrowsError(try h.merge(first, into: a.id))
+    XCTAssertThrowsError(try h.merge(first, into: a.id, confirming: "demo-1042"))
     let second = try await batch(h[a.id]!)
-    try h.merge(second, into: a.id)
+    try h.merge(second, into: a.id, confirming: "demo-1042")
     XCTAssertEqual(h, after)
     let e = h[a.id]!.entries.first!
     XCTAssertThrowsError(try h.save(e, for: a.id, expecting: e))
@@ -103,7 +103,7 @@ final class ChartTests: XCTestCase {
     var h = try fixture()
     let snap = try await batch(a)
     try h.save(Entry(.visit, "Later"), for: a.id)
-    XCTAssertThrowsError(try h.merge(snap, into: a.id))
+    XCTAssertThrowsError(try h.merge(snap, into: a.id, confirming: "demo-1042"))
   }
   func testWrongBirthday() async throws {
     do {
@@ -121,7 +121,7 @@ final class ChartTests: XCTestCase {
   func testProfileLinkAndContact() async throws {
     var h = try fixture()
     let snap = try await batch(a)
-    try h.merge(snap, into: a.id)
+    try h.merge(snap, into: a.id, confirming: "demo-1042")
     XCTAssertThrowsError(
       try h.update(id: a.id, name: "A", relation: "Self", birth: "1990-11-02", contact: "Test"))
     try h.update(id: a.id, name: "A", relation: "Self", birth: a.birth, contact: "Test")

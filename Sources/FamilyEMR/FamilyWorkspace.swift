@@ -107,7 +107,8 @@ enum Sheet: Identifiable {
   var vault: Vault?
   var session = UUID()
   var lastAction = Date()
-  var hasFile: Bool { FileManager.default.fileExists(atPath: Self.location.path) }
+  let storageURL: URL
+  var hasFile: Bool { FileManager.default.fileExists(atPath: storageURL.path) }
   static var location: URL {
     FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
       .appendingPathComponent("OpenHealthFamily/Family.emr")
@@ -119,7 +120,8 @@ enum Sheet: Identifiable {
       return false
     #endif
   }
-  init() {
+  init(storageURL: URL? = nil) {
+    self.storageURL = storageURL ?? Self.location
     if hasFile && !screens {
       demo = false
       locked = true
@@ -146,11 +148,24 @@ enum Sheet: Identifiable {
     metric = .pulse
   }
   func lock() {
-    guard !demo, !locked else { return }
+    // Invalidate pending unlock work even if a passphrase sheet was shown from the sample.
+    if demo {
+      if case .unlock = sheet {
+        sheet = nil
+        session = UUID()
+      }
+      return
+    }
     reset()
     locked = true
   }
-  func open(_ store: Vault, _ data: Household) {
+  func checkIdle(at now: Date) {
+    guard now.timeIntervalSince(lastAction) >= 300 else { return }
+    if !locked { lock() }
+  }
+  func open(_ store: Vault, _ data: Household, session ticket: UUID) {
+    guard ticket == session else { return }
+    if demo { guard case .unlock = sheet else { return } }
     reset()
     demo = false
     locked = false
@@ -159,15 +174,24 @@ enum Sheet: Identifiable {
     book = data
     selected = data.members.first?.id
   }
+  func addMember(_ person: Member) throws {
+    guard case .member = sheet else { throw Issue.conflict }
+    try write { try $0.register(person) }
+    sheet = nil
+    query = ""
+    select(person.id)
+  }
   func select(_ id: UUID) {
-    guard book[id] != nil else { return }
+    guard !locked, sheet == nil, selected != id, book[id] != nil else { return }
     selected = id
     tab = .overview
     metric = .pulse
   }
   func write(_ action: (inout Household) throws -> Void) throws {
+    guard !locked else { throw Issue.locked }
     var next = book
     try action(&next)
+    guard next != book else { return }
     if !demo {
       guard let vault, !locked else { throw Issue.locked }
       try vault.save(next)

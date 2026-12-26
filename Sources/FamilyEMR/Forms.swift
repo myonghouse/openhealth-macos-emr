@@ -42,16 +42,18 @@ struct Unlock: View {
       SecureField(t("Passphrase", "암호"), text: $password)
       if !existing { SecureField(t("Repeat passphrase", "암호 확인"), text: $confirm) }
       HStack {
-        Button(s.demo ? t("Cancel", "취소") : t("Open sample family", "샘플 열기")) {
-          if s.demo { s.sheet = nil } else { s.samples() }
-        }.keyboardShortcut(.cancelAction)
+        if s.demo {
+          Button(t("Cancel", "취소")) { s.sheet = nil }.keyboardShortcut(.cancelAction)
+        } else {
+          Button(t("Open sample family", "샘플 열기")) { s.samples() }
+        }
         Spacer()
         if busy { ProgressView().controlSize(.small) }
         Button(existing ? t("Unlock", "잠금 해제") : t("Create", "생성")) {
           error = ""
           busy = true
           let pass = password
-          let url = FamilyWorkspace.location
+          let url = s.storageURL
           let session = s.session
           Task {
             defer { busy = false }
@@ -62,7 +64,7 @@ struct Unlock: View {
                   : (Vault.create(url, password: pass), Household())
               }.value
               guard s.session == session else { return }
-              s.open(vault, data)
+              s.open(vault, data, session: session)
             } catch {
               self.error = t(
                 "Check your passphrase and file, or close other copies of the app.",
@@ -75,6 +77,22 @@ struct Unlock: View {
     }.disabled(busy).interactiveDismissDisabled(busy)
   }
 }
+private struct CancelFormButton: View {
+  let dirty: Bool
+  let cancel: () -> Void
+  @State private var confirming = false
+  var body: some View {
+    Button(t("Cancel", "취소")) { if dirty { confirming = true } else { cancel() } }
+      .keyboardShortcut(.cancelAction)
+      .confirmationDialog(
+        t("Discard unsaved changes?", "저장하지 않은 내용을 버릴까요?"), isPresented: $confirming,
+        titleVisibility: .visible
+      ) {
+        Button(t("Discard", "버리기"), role: .destructive, action: cancel)
+        Button(t("Keep editing", "계속 작성"), role: .cancel) {}
+      }
+  }
+}
 struct MemberForm: View {
   let s: FamilyWorkspace
   var prior: Member? = nil
@@ -83,6 +101,10 @@ struct MemberForm: View {
   @State private var birth = ""
   @State private var contact = ""
   @State private var error = ""
+  private var dirty: Bool {
+    name != (prior?.name ?? "") || relation != (prior?.relation ?? "")
+      || contact != (prior?.contact ?? "") || birth != (prior?.birth ?? "")
+  }
   var body: some View {
     FormFrame(
       title: prior == nil ? t("Add family member", "가족 추가") : t("Edit member", "가족 정보 수정"),
@@ -98,7 +120,7 @@ struct MemberForm: View {
         prior?.link != nil)
       TextField(t("Contact (optional)", "연락처 (선택)"), text: $contact)
       HStack {
-        Button(t("Cancel", "취소")) { s.sheet = nil }.keyboardShortcut(.cancelAction)
+        CancelFormButton(dirty: dirty) { s.sheet = nil }
         Spacer()
         Button(prior == nil ? t("Add member", "가족 추가") : t("Save", "저장")) {
           if let prior {
@@ -114,10 +136,7 @@ struct MemberForm: View {
           }
           let p = Member(name, relation, birth: birth, contact: contact, tint: s.book.members.count)
           do {
-            try s.write { try $0.register(p) }
-            s.query = ""
-            s.select(p.id)
-            s.sheet = nil
+            try s.addMember(p)
           } catch { self.error = saveError }
         }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || !Member.validBirth(birth))
           .keyboardShortcut(.defaultAction)
@@ -129,7 +148,7 @@ struct MemberForm: View {
         birth = prior.birth
         contact = prior.contact
       }
-    }
+    }.interactiveDismissDisabled(dirty)
   }
 }
 let soapLabels = [
@@ -147,6 +166,16 @@ struct Editor: View {
   @State private var value = ""
   @State private var date = Date()
   @State private var error = ""
+  @State private var initialDate: Date?
+  private var dirty: Bool {
+    if title != (prior?.title ?? "") || note != (prior?.note ?? "")
+      || visit != (prior?.visit ?? VisitNote())
+    {
+      return true
+    }
+    if k == .measurement && value != (prior?.value.map { String($0) } ?? "") { return true }
+    return initialDate != nil && initialDate != date
+  }
   var body: some View {
     FormFrame(
       title: k.label,
@@ -189,7 +218,7 @@ struct Editor: View {
         height: k == .visit ? 68 : 145
       ).padding(7).background(.background, in: RoundedRectangle(cornerRadius: 10))
       HStack {
-        Button(t("Cancel", "취소")) { s.sheet = nil }.keyboardShortcut(.cancelAction)
+        CancelFormButton(dirty: dirty) { s.sheet = nil }
         Spacer()
         Button(t("Save record", "기록 저장")) {
           var e = prior ?? Entry(k, title)
@@ -225,6 +254,7 @@ struct Editor: View {
       title = prior?.title ?? ""
       note = prior?.note ?? ""
       date = prior?.date ?? Date()
+      initialDate = date
       metric = prior?.metric ?? s.metric
       value = prior?.value.map { String($0) } ?? ""
     }.interactiveDismissDisabled()
@@ -310,6 +340,7 @@ struct Exchange: View {
   @State private var preview: ImportBatch?
   @State private var job: Task<Void, Never>?
   @State private var confirmed = false
+  @State private var confirmID = ""
   @State private var previewSession: UUID?
   @State private var error = ""
   var body: some View {
@@ -325,6 +356,14 @@ struct Exchange: View {
           t("Records", "기록") + " \(batch.events.count)  ·  " + t("Skipped", "제외")
             + " \(batch.skipped)")
         List(batch.events) { e in RecordRow(row: e) }.frame(height: 205)
+        if batch.nameMismatch {
+          Text(
+            t(
+              "Names differ. Verify both records and re-enter the FHIR Patient ID.",
+              "이름이 다릅니다. 두 기록을 확인하고 FHIR 환자 ID를 다시 입력하세요.")
+          ).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+          TextField(t("Confirm patient ID", "환자 ID 확인"), text: $confirmID)
+        }
         Toggle(
           t(
             "I verified both identities. Link this FHIR patient to this family member.",
@@ -361,16 +400,20 @@ struct Exchange: View {
           Button(t("Back", "뒤로")) {
             self.preview = nil
             confirmed = false
+            confirmID = ""
             error = ""
           }
           Button(t("Import", "가져오기")) {
             do {
-              guard s.session == previewSession, p.id == s.selected else { throw Issue.patient }
-              try s.write { try $0.merge(preview, into: p.id) }
+              guard confirmed, preview.acceptsConfirmation(confirmID), s.session == previewSession,
+                p.id == s.selected
+              else { throw Issue.patient }
+              try s.write { try $0.merge(preview, into: p.id, confirming: confirmID) }
               s.tab = .timeline
               s.sheet = nil
             } catch { self.error = saveError }
-          }.disabled(!confirmed || preview.events.isEmpty)
+          }.disabled(
+            !confirmed || preview.events.isEmpty || !preview.acceptsConfirmation(confirmID))
         } else if job != nil {
           ProgressView().controlSize(.small)
         } else {
