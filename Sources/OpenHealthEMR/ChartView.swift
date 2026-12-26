@@ -3,100 +3,48 @@ import Charts
 import SwiftUI
 
 extension View {
-  func card(_ pad: CGFloat = 19) -> some View {
+  func card(_ pad: CGFloat = 14) -> some View {
     padding(pad).frame(maxWidth: .infinity, alignment: .leading)
       .background(
         Color(nsColor: .controlBackgroundColor),
-        in: RoundedRectangle(cornerRadius: 19, style: .continuous)
+        in: RoundedRectangle(cornerRadius: 10, style: .continuous)
       )
-      .overlay(RoundedRectangle(cornerRadius: 19).strokeBorder(.primary.opacity(0.065)))
+      .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.primary.opacity(0.065)))
   }
-  @ViewBuilder func glass() -> some View {
+  @ViewBuilder func primaryActionStyle() -> some View {
     #if compiler(>=6.2)
       if #available(macOS 26, *) {
-        self.background {
-          Color.clear.glassEffect(.regular, in: Capsule()).overlay(
-            Capsule().strokeBorder(.primary.opacity(0.09))
-          ).allowsHitTesting(false)
-        }
+        self.buttonStyle(.glassProminent).tint(ink)
       } else {
-        self.background(.regularMaterial, in: Capsule())
+        self.buttonStyle(.borderedProminent).tint(ink)
       }
     #else
-      self.background(.regularMaterial, in: Capsule())
+      self.buttonStyle(.borderedProminent).tint(ink)
     #endif
   }
 }
 struct PatientChart: View {
-  @Bindable var s: FamilyWorkspace
+  @Bindable var s: EMRWorkspace
   let p: Member
   var body: some View {
-    VStack(alignment: .leading, spacing: 19) {
-      HStack(spacing: 16) {
+    VStack(alignment: .leading, spacing: 14) {
+      HStack(spacing: 12) {
+        PatientBanner(p: p)
         Button {
           s.sheet = .profile(p.id)
         } label: {
-          Avatar(p: p, size: 62).overlay(alignment: .bottomTrailing) {
-            Image(systemName: "pencil.circle.fill").symbolRenderingMode(.palette).foregroundStyle(
-              .white, ink
-            ).font(.title2)
-          }
-        }.buttonStyle(.plain).accessibilityLabel(t("Edit member", "가족 정보 수정")).help(
-          t("Edit member", "가족 정보 수정"))
-        VStack(alignment: .leading, spacing: 6) {
-          HStack(alignment: .center, spacing: 10) {
-            Text(p.name).font(.system(size: 26, weight: .bold, design: .rounded)).lineLimit(1)
-            Text(p.relation).font(.callout.weight(.medium)).foregroundStyle(.secondary).lineLimit(1)
-          }
-          HStack(spacing: 9) {
-            Label(p.birth, systemImage: "birthday.cake")
-            Text("·")
-            Text("ID " + String(p.id.uuidString.prefix(8))).monospacedDigit()
-            if !p.contact.isEmpty { Text(p.contact).lineLimit(1) }
-            if p.link != nil { Label("FHIR", systemImage: "link").foregroundStyle(ink) }
-          }.font(.callout).foregroundStyle(.secondary).lineLimit(1)
-        }
-        Spacer()
-        let allergies = p.active(.allergy)
-        if let a = allergies.first {
-          Button {
-            s.sheet = .detail(p.id, a)
-          } label: {
-            Label(
-              a.title + (allergies.count > 1 ? " +\(allergies.count-1)" : ""),
-              systemImage: "exclamationmark.triangle.fill"
-            )
-            .lineLimit(1).fontWeight(.medium).padding(.horizontal, 13).padding(.vertical, 8)
-            .foregroundStyle(Color.orange)
-            .background(.orange.opacity(0.12), in: Capsule())
-          }.buttonStyle(.plain).help(t("Recorded allergy", "알레르기 기록"))
-        }
-        Button {
-          s.sheet = .edit(p.id, .visit, nil)
-        } label: {
-          Label(t("New visit", "진료 기록"), systemImage: "plus").padding(.horizontal, 5).fontWeight(
-            .semibold
-          ).foregroundStyle(.white).padding(.horizontal, 12).frame(minHeight: 34).background(
-            Color(red: 0, green: 0.45, blue: 0.47), in: Capsule())
-        }.buttonStyle(.plain)
+          Label(t("Edit patient", "환자 정보 수정"), systemImage: "pencil")
+        }.labelStyle(.iconOnly)
+        Button(t("New visit", "예약·접수")) { s.sheet = .workflow(Workflow(p, .book)) }
+          .primaryActionStyle()
       }
-      HStack(spacing: 3) {
-        ForEach(SectionID.allCases, id: \.self) { tab in
-          Button {
-            s.tab = tab
-          } label: {
-            Label(tab.name, systemImage: tab.icon).font(.body.weight(.medium))
-              .padding(.horizontal, 15).frame(minHeight: 34)
-              .foregroundStyle(s.tab == tab ? Color.white : .primary)
-              .background(
-                s.tab == tab ? Color(red: 0, green: 0.45, blue: 0.47) : .clear, in: Capsule()
-              ).contentShape(Capsule())
-          }.buttonStyle(.plain).accessibilityAddTraits(s.tab == tab ? .isSelected : [])
-        }
-      }.padding(4).glass()
+      Picker(t("Chart section", "차트 메뉴"), selection: $s.tab) {
+        ForEach(SectionID.allCases, id: \.self) { tab in Text(tab.name).tag(tab) }
+      }.labelsHidden().pickerStyle(.segmented)
       ScrollView {
         VStack(alignment: .leading, spacing: 18) {
           switch s.tab {
+          case .visits: EncounterList(s: s, p: p)
           case .overview: Overview(s: s, p: p)
           case .timeline: Timeline(s: s, p: p)
           case .care: Care(s: s, p: p)
@@ -105,8 +53,7 @@ struct PatientChart: View {
           }
         }.padding(.bottom, 24)
       }
-    }.padding(.horizontal, 26).padding(.top, 25).background(
-      Color(nsColor: .windowBackgroundColor).overlay(ink.opacity(0.025)))
+    }.padding(.horizontal, 18).padding(.top, 16)
   }
 }
 struct Heading: View {
@@ -160,7 +107,7 @@ struct RecordRow: View {
   }
 }
 struct Rows: View {
-  let s: FamilyWorkspace
+  let s: EMRWorkspace
   let p: Member
   let rows: [Entry]
   var body: some View {
@@ -213,7 +160,7 @@ struct MetricTile: View {
   }
 }
 struct Overview: View {
-  let s: FamilyWorkspace
+  let s: EMRWorkspace
   let p: Member
   var body: some View {
     let readings = Dictionary(grouping: p.active(.measurement), by: { $0.metric })
@@ -230,7 +177,17 @@ struct Overview: View {
         }.buttonStyle(.plain)
       }
     }
-    HStack(alignment: .top, spacing: 16) {
+    ViewThatFits(in: .horizontal) {
+      overviewSections(horizontal: true)
+      overviewSections(horizontal: false)
+    }
+  }
+  func overviewSections(horizontal: Bool) -> some View {
+    let layout =
+      horizontal
+      ? AnyLayout(HStackLayout(alignment: .top, spacing: 16))
+      : AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
+    return layout {
       VStack(alignment: .leading, spacing: 12) {
         Heading(t("Recent activity", "최근 기록"), t("All records", "전체 보기")) { s.tab = .timeline }
         Rows(
@@ -239,7 +196,7 @@ struct Overview: View {
             p.entries.filter {
               !$0.closed && [.visit, .report, .imaging, .problem].contains($0.kind)
             }.prefix(6)))
-      }.card().frame(maxWidth: .infinity)
+      }.card().frame(minWidth: horizontal ? 320 : 0, maxWidth: .infinity)
       VStack(alignment: .leading, spacing: 16) {
         VStack(alignment: .leading, spacing: 12) {
           Heading(t("Up next", "다가오는 일정"), t("Care plan", "관리 계획")) { s.tab = .care }
@@ -289,12 +246,12 @@ struct Overview: View {
             Text(t("No medications recorded", "복약 기록 없음")).foregroundStyle(.secondary)
           }
         }.card()
-      }.frame(minWidth: 275, idealWidth: 330, maxWidth: 350)
+      }.frame(minWidth: horizontal ? 265 : 0, maxWidth: horizontal ? 330 : .infinity)
     }
   }
 }
 struct Timeline: View {
-  let s: FamilyWorkspace
+  let s: EMRWorkspace
   let p: Member
   @State private var q = ""
   @State private var filter: Kind?
@@ -329,10 +286,10 @@ struct Timeline: View {
   }
 }
 struct Care: View {
-  let s: FamilyWorkspace
+  let s: EMRWorkspace
   let p: Member
   var body: some View {
-    ForEach([Kind.followUp, .medication, .allergy, .problem], id: \.self) { kind in
+    ForEach([Kind.allergy, .medication, .problem, .followUp], id: \.self) { kind in
       VStack(alignment: .leading, spacing: 10) {
         Heading(kind.label, t("Add", "추가")) { s.sheet = .edit(p.id, kind, nil) }
         Rows(
@@ -343,7 +300,7 @@ struct Care: View {
 }
 struct Trends: View {
   @State private var range = 0
-  @Bindable var s: FamilyWorkspace
+  @Bindable var s: EMRWorkspace
   let p: Member
   var body: some View {
     let cutoff = range == 0 ? Date.distantPast : days(-range)
@@ -382,7 +339,7 @@ struct Trends: View {
   }
 }
 struct Imaging: View {
-  let s: FamilyWorkspace
+  let s: EMRWorkspace
   let p: Member
   var body: some View {
     let installed =
@@ -405,8 +362,7 @@ struct Imaging: View {
         }
       }
       if installed {
-        Button(t("Launch viewer", "뷰어 실행")) { s.viewer() }.controlSize(.large).buttonStyle(
-          .borderedProminent)
+        Button(t("Launch viewer", "뷰어 실행")) { s.viewer() }.controlSize(.large).primaryActionStyle()
       }
     }.card(24)
     VStack(alignment: .leading, spacing: 12) {

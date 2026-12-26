@@ -2,9 +2,9 @@
 import PackageDescription
 
 let package = Package(
-  name: "OpenHealthFamily", platforms: [.macOS(.v14)],
+  name: "OpenHealthEMR", platforms: [.macOS(.v14)],
   products: [
-    .executable(name: "FamilyEMR", targets: ["FamilyEMR"]),
+    .executable(name: "OpenHealthEMR", targets: ["OpenHealthEMR"]),
     .library(name: "ChartKit", targets: ["ChartKit"]),
   ],
   dependencies: [
@@ -15,7 +15,7 @@ let package = Package(
   targets: [
     .target(
       name: "ChartKit", dependencies: [.product(name: "FHIRKit", package: "openhealth-macos-app")]),
-    .executableTarget(name: "FamilyEMR", dependencies: ["ChartKit"]),
-    .testTarget(name: "WorkspaceTests", dependencies: ["FamilyEMR", "ChartKit"]),
+    .executableTarget(name: "OpenHealthEMR", dependencies: ["ChartKit"]),
+    .testTarget(name: "WorkspaceTests", dependencies: ["OpenHealthEMR", "ChartKit"]),
     .testTarget(name: "ChartKitTests", dependencies: ["ChartKit"]),
   ])

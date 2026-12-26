@@ -4,18 +4,18 @@ cd "$(dirname "$0")/.."
 mkdir -p dist
 stage=$(mktemp -d "$PWD/dist/stage.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
-app="$stage/OpenHealth Family.app"
+app="$stage/OpenHealth EMR.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$stage/AppIcon.iconset"
 plutil -lint Resources/Info.plist
 cp Resources/Info.plist "$app/Contents/"
 swift scripts/icon.swift "$stage/AppIcon.iconset"
 iconutil -c icns "$stage/AppIcon.iconset" -o "$app/Contents/Resources/AppIcon.icns"
 for arch in arm64 x86_64; do
-    swift build -j 2 --arch "$arch" -c release --product FamilyEMR
+    swift build -j 2 --arch "$arch" -c release --product OpenHealthEMR
     bin=$(swift build --arch "$arch" -c release --show-bin-path)
-    cp "$bin/FamilyEMR" "$stage/$arch"
+    cp "$bin/OpenHealthEMR" "$stage/$arch"
 done
-exe="$app/Contents/MacOS/FamilyEMR"
+exe="$app/Contents/MacOS/OpenHealthEMR"
 xcrun lipo -create "$stage/arm64" "$stage/x86_64" -output "$exe"
 for arch in arm64 x86_64; do xcrun lipo "$exe" -verify_arch "$arch"; done
 if [[ -n "${SIGN_ID:-}" ]]; then
@@ -24,6 +24,6 @@ else
     codesign --force --sign - --timestamp=none "$app"
 fi
 codesign --verify --deep --strict --verbose=2 "$app"
-ditto -c -k --sequesterRsrc --keepParent "$app" "$stage/OpenHealth-Family-macOS.zip"
-mv -f "$stage/OpenHealth-Family-macOS.zip" dist/
-echo "Packaged dist/OpenHealth-Family-macOS.zip"
+ditto -c -k --sequesterRsrc --keepParent "$app" "$stage/OpenHealth-EMR-macOS.zip"
+mv -f "$stage/OpenHealth-EMR-macOS.zip" dist/
+echo "Packaged dist/OpenHealth-EMR-macOS.zip"

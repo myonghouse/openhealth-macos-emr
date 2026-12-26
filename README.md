@@ -1,36 +1,50 @@
-# OpenHealth Family
+# OpenHealth EMR
 
 [![Build](https://github.com/myonghouse/openhealth-macos-emr/actions/workflows/build.yml/badge.svg)](https://github.com/myonghouse/openhealth-macos-emr/actions/workflows/build.yml)
 
-A personal family chart for macOS 14 or later. Keep a separate history for each person, record visits, follow measurements over time and prepare for the next appointment. English and Korean are supported. SwiftUI uses native toolbar controls and Liquid Glass on macOS 26+, with a material fallback.
+A local, single-user macOS 14+ chart and outpatient workflow app. English and Korean follow the system language. The demo contains fictional patients. Changes to the demo disappear when leaving it.
 
-[Download the macOS installer](https://github.com/myonghouse/openhealth-macos-emr/releases/latest/download/OpenHealth-Family-macOS.dmg) · [Release notes and checksums](https://github.com/myonghouse/openhealth-macos-emr/releases/latest)
+[Download OpenHealth EMR for macOS](https://github.com/myonghouse/openhealth-macos-emr/releases/latest/download/OpenHealth-EMR-macOS.dmg) · [All releases](https://github.com/myonghouse/openhealth-macos-emr/releases)
 
-Open the disk image and drag **OpenHealth Family** to Applications. The universal build supports Apple silicon and Intel.
+Open the disk image and drag **OpenHealth EMR** to Applications. The universal build supports Apple silicon and Intel.
 
-![Sample family overview](docs/overview.png)
+![Schedule and chart review with synthetic data](docs/queue.png)
 
-## Try the sample family
+## Working with a patient
 
-The first launch opens fictional charts. Sample changes stay in memory. Select Mina Park, open the FHIR toolbar action and preview `demo-1042`. The sample client works offline. Test the timeline, follow-ups and measurement filters without entering personal information.
+Choose a workspace, search by name, patient number or phone, then select a row. Verify name, date of birth and patient number before recording changes. The patient banner shows recorded allergy information. An empty list means no information is recorded.
 
-| Workflow | English | 한국어 |
+1. **Patients** registers and updates demographics, coverage and emergency contacts. Choose **New visit** for a time slot or walk-in. Schedule filters include date and status. A reservation checks overlapping appointments for the same patient or clinician.
+2. **Schedule** supports arrival, cancellation, rescheduling, no-show, waiting and in-visit status. Record several measurements in a single save. Open the encounter to save a SOAP draft, record a diagnosis and optional code, add orders and finalize. Finalized summaries are preserved. Corrections are dated addenda.
+3. **Orders & results** tracks laboratory tests, imaging, procedures, referrals and local prescription records. A prescription requires a manual review of medications and allergies. There are no dose or interaction checks. Flag and acknowledge results, or amend them with a reason to reopen review.
+4. **Billing** shows the selected visit ledger and filtered totals in KRW. Record charges, payments, refunds and charge reversals. These are local records only. There is no payment processing, insurance submission, e-prescribing or electronic order routing.
+5. **Follow-ups** lists outstanding tasks through a selected date. Open the chart to manage conditions, medications, allergies, follow-ups, measurement trends and the versioned timeline.
+6. From **Encounters → PDF**, export a local visit summary, medication list, referral list or account statement. PDFs are unencrypted copies. They carry no verified signature.
+
+Select **Open records** and create a passphrase with at least 12 characters. Use **⇧⌘N** to register a patient, **⌘N** for a standalone visit note in an open chart and **⌘L** to lock. Five minutes of inactivity or sleep locks the private workspace. Save drafts before leaving. Unsaved forms are discarded on lock.
+
+## Screenshots
+
+| Workflow | English | 한국어 · 다크 모드 |
 | --- | --- | --- |
-| Overview | [Family](docs/overview.png) | [가족 요약](docs/overview-ko-dark.png) |
-| Visits | [Visit note](docs/visit.png) | [진료 기록](docs/visit-ko-dark.png) |
-| Timeline | [History](docs/timeline.png) | [진료 이력](docs/timeline-ko-dark.png) |
-| Measurements | [Trends](docs/trends.png) | [측정 추이](docs/trends-ko-dark.png) |
-| Care | [Care plan](docs/care.png) | [관리 계획](docs/care-ko-dark.png) |
-| Imaging | [Studies](docs/imaging.png) | [영상 검사](docs/imaging-ko-dark.png) |
-| FHIR | [Import preview](docs/fhir.png) | [가져오기 확인](docs/fhir-ko-dark.png) |
-
-## Personal workspace
-
-Select **Personal workspace**, choose a unique passphrase of at least 12 characters and add one member at a time. Only store records you have permission to manage. Select the avatar to edit a profile. Use **⌘N** for a visit, **⇧⌘N** for a member and **⌘L** to lock the chart. Inactivity for five minutes or system sleep locks a personal workspace and discards unsaved forms.
-
-- Record the reason for a visit, subjective symptoms, objective findings, assessment and plan. Open a saved item to revise it, mark a follow-up complete or view previous versions. Closed entries stay in the timeline.
-- Review medications, conditions and allergies in **Care plan**. Missing entries mean information has not been recorded. The app does not check doses or interactions.
-- Trend individual readings by metric and period. Only active measurements in the matching unit appear together. Charts show recorded values without clinical interpretation.
+| Schedule | [Light](docs/queue.png) | [예약·접수](docs/queue-ko-dark.png) |
+| Patients | [Light](docs/registry.png) | [환자 관리](docs/registry-ko-dark.png) |
+| New visit | [Light](docs/appointment.png) | [예약 입력](docs/appointment-ko-dark.png) |
+| Overview | [Light](docs/overview.png) | [요약](docs/overview-ko-dark.png) |
+| Encounters | [Light](docs/encounters.png) | [진료실](docs/encounters-ko-dark.png) |
+| SOAP note | [Light](docs/soap.png) | [진료 기록](docs/soap-ko-dark.png) |
+| Vitals | [Light](docs/vitals.png) | [활력징후](docs/vitals-ko-dark.png) |
+| Orders and results | [Light](docs/orders.png) | [오더·결과](docs/orders-ko-dark.png) |
+| Prescription record | [Light](docs/rx.png) | [처방 기록](docs/rx-ko-dark.png) |
+| Billing | [Light](docs/billing.png) | [수납](docs/billing-ko-dark.png) |
+| Visit ledger | [Light](docs/ledger.png) | [원장](docs/ledger-ko-dark.png) |
+| Follow-ups | [Light](docs/recalls.png) | [후속 일정](docs/recalls-ko-dark.png) |
+| Timeline | [Light](docs/timeline.png) | [진료 이력](docs/timeline-ko-dark.png) |
+| Measurements | [Light](docs/trends.png) | [측정 추이](docs/trends-ko-dark.png) |
+| Care plan | [Light](docs/care.png) | [관리 계획](docs/care-ko-dark.png) |
+| Imaging | [Light](docs/imaging.png) | [의료 영상](docs/imaging-ko-dark.png) |
+| Visit note | [Light](docs/visit.png) | [진료 메모](docs/visit-ko-dark.png) |
+| FHIR import | [Light](docs/fhir.png) | [FHIR 가져오기](docs/fhir-ko-dark.png) |
 
 ## Connections
 
@@ -42,12 +56,14 @@ Imports are read-only local snapshots. The app records selected fields, source i
 
 ## Storage and recovery
 
-The local file is `~/Library/Application Support/OpenHealthFamily/Family.emr`. CryptoKit AES-GCM authenticates the encrypted household. A per-file random salt and PBKDF2-HMAC-SHA256 derive the key from the passphrase. The app does not store the passphrase or FHIR bearer token. The encrypted file is limited to 16 MiB. One app instance at a time may hold the workspace open.
+When no current file exists, unlocking a v0.1.0 workspace with its original passphrase makes an independently encrypted copy. Quit the previous version first. The original stays in place. Changes do not sync between versions. Once migrated, continue in the new app. The bundle identifier stays unchanged for upgrades.
 
-After a successful save the prior encrypted file is available as `Family.emr.backup`. Keep an independent encrypted backup and preserve the passphrase. For recovery, quit the app, preserve both current files elsewhere, then copy the known-good backup to `Family.emr` and unlock with the original passphrase. There is no password reset or automatic cloud sync.
+The local file is `~/Library/Application Support/OpenHealthEMR/Records.emr`. CryptoKit AES-GCM authenticates the encrypted workspace. A per-file random salt and PBKDF2-HMAC-SHA256 derive the key from the passphrase. The app does not store the passphrase or FHIR bearer token. The encrypted file is limited to 16 MiB. One app instance at a time may hold the workspace open.
+
+After a successful save the prior encrypted file is available as `Records.emr.backup`. Keep an independent encrypted backup and preserve the passphrase. For recovery, quit the app, preserve both current files elsewhere, then copy the known-good backup to `Records.emr` and unlock with the original passphrase. There is no password reset or automatic cloud sync.
 
 ## Build and review
 
-Use Xcode 26+ with the macOS SDK. Run `swift test`, then `swift run FamilyEMR`. The [build workflow](https://github.com/myonghouse/openhealth-macos-emr/actions) tests and packages an ad hoc signed universal app for Apple silicon and Intel with `bash scripts/package.sh`. The CI artifact is a development build. Use the signed release for installation. Maintainers can run `bash scripts/distribute.sh` with a local Developer ID signing identity in `SIGN_ID` and a Keychain notary profile in `NOTARY_PROFILE`. Recreate the synthetic screenshots with `bash scripts/screenshots.sh`.
+Use Xcode 26+ with the macOS SDK. Run `swift test`, then `swift run OpenHealthEMR`. The [build workflow](https://github.com/myonghouse/openhealth-macos-emr/actions) tests and packages an ad hoc signed universal app for Apple silicon and Intel with `bash scripts/package.sh`. The CI artifact is a development build. Use the signed release for installation. Maintainers can run `bash scripts/distribute.sh` with a local Developer ID signing identity in `SIGN_ID` and a Keychain notary profile in `NOTARY_PROFILE`. Recreate the synthetic screenshots with `bash scripts/screenshots.sh`.
 
-[Review notes](docs/review.md) cover interface and behavior checks. This personal, single-user application has no clinical validation, multi-user access controls, chart sign-off or regulatory certification. It is unsuitable as a clinic’s production record system.
+[Review notes](docs/review.md) cover interface and behavior checks. This personal, single-user application has no clinical validation, multi-user access controls, authenticated clinician signatures or regulatory certification. It is unsuitable as a clinic’s production record system.

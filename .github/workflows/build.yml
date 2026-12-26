@@ -22,7 +22,7 @@ jobs:
       - run: bash scripts/package.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: OpenHealth-Family-macOS-universal
-          path: dist/OpenHealth-Family-macOS.zip
+          name: OpenHealth-EMR-macOS-universal
+          path: dist/OpenHealth-EMR-macOS.zip
           if-no-files-found: error
           retention-days: 14

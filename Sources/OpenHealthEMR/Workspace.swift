@@ -60,17 +60,17 @@ extension Kind {
   }
 }
 enum SectionID: Int, CaseIterable {
-  case overview, timeline, trends, care, imaging
+  case overview, timeline, trends, care, imaging, visits
   var name: String {
     [
       t("Overview", "요약"), t("Timeline", "진료 이력"), t("Trends", "측정 추이"), t("Care plan", "관리 계획"),
-      t("Imaging", "의료 영상"),
+      t("Imaging", "의료 영상"), t("Encounters", "진료실"),
     ][rawValue]
   }
   var icon: String {
     [
       "rectangle.grid.2x2", "clock.arrow.circlepath", "chart.xyaxis.line", "checklist",
-      "square.stack.3d.up",
+      "square.stack.3d.up", "stethoscope",
     ][rawValue]
   }
 }
@@ -79,6 +79,7 @@ enum Sheet: Identifiable {
   case profile(UUID)
   case edit(UUID, Kind, Entry?)
   case detail(UUID, Entry)
+  case workflow(Workflow)
   case unlock
   case exchange(UUID)
   var id: String {
@@ -88,12 +89,25 @@ enum Sheet: Identifiable {
     case .edit(let id, let k, let e):
       return "edit-" + id.uuidString + k.rawValue + (e?.id.uuidString ?? "")
     case .detail(let id, let e): return "detail-" + id.uuidString + e.id.uuidString
+    case .workflow(let w): return w.id.uuidString
     case .unlock: return "unlock"
     case .exchange(let id): return "exchange-" + id.uuidString
     }
   }
 }
-@MainActor @Observable final class FamilyWorkspace {
+@MainActor @Observable final class EMRWorkspace {
+  var focusedVisitID: UUID?
+  var workspace: Desk = .queue
+  var workID: UUID?
+  var desk: Desk? = .queue {
+    didSet {
+      if let desk, workspace != desk {
+        workspace = desk
+        workID = nil
+        query = ""
+      }
+    }
+  }
   var book = Household()
   var selected: UUID?
   var tab = SectionID.overview
@@ -108,10 +122,17 @@ enum Sheet: Identifiable {
   var session = UUID()
   var lastAction = Date()
   let storageURL: URL
-  var hasFile: Bool { FileManager.default.fileExists(atPath: storageURL.path) }
+  let previousURL: URL?
+  var legacy: URL? {
+    guard !FileManager.default.fileExists(atPath: storageURL.path), let previousURL,
+      FileManager.default.fileExists(atPath: previousURL.path)
+    else { return nil }
+    return previousURL
+  }
+  var hasFile: Bool { FileManager.default.fileExists(atPath: storageURL.path) || legacy != nil }
   static var location: URL {
     FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-      .appendingPathComponent("OpenHealthFamily/Family.emr")
+      .appendingPathComponent("OpenHealthEMR/Records.emr")
   }
   private var screens: Bool {
     #if DEBUG
@@ -122,6 +143,10 @@ enum Sheet: Identifiable {
   }
   init(storageURL: URL? = nil) {
     self.storageURL = storageURL ?? Self.location
+    previousURL =
+      storageURL == nil
+      ? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("OpenHealthFamily/Family.emr") : nil
     if hasFile && !screens {
       demo = false
       locked = true
@@ -134,13 +159,17 @@ enum Sheet: Identifiable {
     demo = true
     locked = false
     book = Fixtures.make()
+    focusedVisitID = nil
     selected = book.members.first?.id
   }
   func reset() {
+    desk = .queue
+    workID = nil
     sheet = nil
     session = UUID()
     banner = nil
     vault = nil
+    focusedVisitID = nil
     selected = nil
     query = ""
     book = Household()
@@ -172,17 +201,26 @@ enum Sheet: Identifiable {
     lastAction = Date()
     vault = store
     book = data
+    focusedVisitID = nil
     selected = data.members.first?.id
   }
-  func addMember(_ person: Member) throws {
+  func addMember(_ person: Member, registration: Registration = Registration()) throws {
     guard case .member = sheet else { throw Issue.conflict }
-    try write { try $0.register(person) }
+    try write {
+      try $0.register(person)
+      try $0.demographics(registration, for: person.id)
+    }
     sheet = nil
     query = ""
+    desk = .registry
     select(person.id)
   }
   func select(_ id: UUID) {
-    guard !locked, sheet == nil, selected != id, book[id] != nil else { return }
+    guard !locked, sheet == nil, book[id] != nil else { return }
+    if workspace == .registry { workID = id }
+    desk = nil
+    guard selected != id else { return }
+    focusedVisitID = nil
     selected = id
     tab = .overview
     metric = .pulse
@@ -217,13 +255,13 @@ enum Sheet: Identifiable {
 enum Fixtures {
   static func make() -> Household {
     var b = Household()
-    let family = [
-      (t("Mina Park", "박민아"), t("Me", "본인"), "1992-04-16"),
-      (t("Daniel Kim", "김도윤"), t("Partner", "배우자"), "1990-02-17"),
-      (t("Hana Kim", "김하나"), t("Daughter", "자녀"), "2018-09-21"),
-      (t("Eun Park", "박은영"), t("Mother", "어머니"), "1964-11-08"),
+    let patients = [
+      (t("Mina Park", "박민아"), t("Outpatient", "외래"), "1992-04-16"),
+      (t("Daniel Kim", "김도윤"), t("Outpatient", "외래"), "1990-02-17"),
+      (t("Hana Kim", "김하나"), t("Pediatrics", "소아"), "2018-09-21"),
+      (t("Eun Park", "박은영"), t("Outpatient", "외래"), "1964-11-08"),
     ]
-    for (i, v) in family.enumerated() {
+    for (i, v) in patients.enumerated() {
       let p = Member(v.0, v.1, birth: v.2, tint: i)
       do {
         try b.register(p)
@@ -231,16 +269,16 @@ enum Fixtures {
         if i == 0 {
           try add(
             Entry(
-              .allergy, t("Penicillin", "페니실린"), t("Rash · family reported", "발진 · 가족 기록"),
+              .allergy, t("Penicillin", "페니실린"), t("Rash · patient reported", "발진 · 자가 기록"),
               date: days(-240)))
           try add(Entry(.problem, t("Seasonal allergies", "계절성 알레르기"), date: days(-125)))
           try add(
             Entry(
               .medication, t("Cetirizine", "세티리진"),
-              t("Allergy clinic · home list", "알레르기내과 · 가족 기록"), date: days(-25)))
+              t("Allergy clinic · home list", "알레르기내과 · 자가 기록"), date: days(-25)))
           try add(
             Entry(
-              .medication, t("Vitamin D", "비타민 D"), t("Supplement · home list", "영양제 · 가족 기록"),
+              .medication, t("Vitamin D", "비타민 D"), t("Supplement · home list", "영양제 · 자가 기록"),
               date: days(-50)))
           try add(
             Entry(
@@ -252,7 +290,7 @@ enum Fixtures {
             Entry(
               .visit, t("Allergy consultation", "알레르기 상담"),
               t(
-                "Willow Clinic · Outpatient\n\nDiscussed seasonal symptoms. Family requested a copy of the visit summary.",
+                "Willow Clinic · Outpatient\n\nDiscussed seasonal symptoms. Patient requested a copy of the visit summary.",
                 "버드나무의원 · 외래\n\n계절성 증상 상담. 진료 요약 사본 요청."), date: days(-25)))
           try add(
             Entry(
@@ -265,10 +303,10 @@ enum Fixtures {
         }
         try add(
           Entry(
-            .visit, t("Family medicine visit", "가정의학과 진료"),
+            .visit, t("Primary care visit", "가정의학과 진료"),
             t(
-              "Maple Medical Center · Outpatient\n\nReviewed the family health log and brought a copy of previous records.",
-              "단풍의료원 · 외래\n\n가족이 작성한 건강 기록과 이전 검사 이력을 검토함."), date: days(-2 - i)))
+              "Maple Medical Center · Outpatient\n\nReviewed the health log and brought a copy of previous records.",
+              "단풍의료원 · 외래\n\n환자가 작성한 건강 기록과 이전 검사 이력을 검토함."), date: days(-2 - i)))
         try add(
           Entry(
             .followUp, t("Review test results", "검사 결과 상담"), t("Maple Medical Center", "단풍의료원"),
@@ -288,6 +326,7 @@ enum Fixtures {
         }
       } catch { assertionFailure("Invalid fixture") }
     }
+    do { try seedClinic(&b) } catch { assertionFailure("Invalid clinic fixture") }
     return b
   }
 }

@@ -51,6 +51,21 @@ public final class Vault {
     else { throw Issue.invalid }
     return data
   }
+  /// Validate under the original writer lock before publishing an independent copy.
+  public static func migrate(from original: URL, to destination: URL, password: String) throws -> (
+    Vault, Household
+  ) {
+    let (old, book) = try unlock(original, password: password)
+    let salt = SymmetricKey(size: .bits128).withUnsafeBytes { Data($0) }
+    let next = try Vault(destination, password, salt: salt)
+    try withExtendedLifetime(old) {
+      guard !FileManager.default.fileExists(atPath: destination.path),
+        try SHA256.hash(data: read(original)) == old.revision
+      else { throw Issue.conflict }
+      try next.save(book)
+    }
+    return (next, book)
+  }
   public static func unlock(_ url: URL, password: String) throws -> (Vault, Household) {
     let data = try read(url)
     let v = try Vault(url, password, salt: data.subdata(in: 4..<20))

@@ -21,23 +21,28 @@ struct FormFrame<Body: View>: View {
   }
 }
 struct Unlock: View {
-  let s: FamilyWorkspace
+  let s: EMRWorkspace
   @State private var password = ""
   @State private var confirm = ""
   @State private var error = ""
   @State private var busy = false
   var body: some View {
     let existing = s.hasFile
+    let old = s.legacy
     FormFrame(
       title: existing
-        ? t("Unlock family records", "가족 기록 잠금 해제") : t("Create private workspace", "개인 공간 만들기"),
-      subtitle: existing
+        ? t("Unlock records", "진료 기록 잠금 해제") : t("Create private workspace", "진료 공간 만들기"),
+      subtitle: old != nil
         ? t(
-          "Enter your local passphrase. This Mac holds the encrypted records.",
-          "이 Mac에 암호화해 저장한 기록의 암호를 입력하세요.")
-        : t(
-          "Choose at least 12 characters. Keep the passphrase safe. It cannot be reset. Sample charts are never copied.",
-          "12자 이상 입력하고 암호를 안전하게 보관하세요. 재설정할 수 없습니다. 샘플은 복사하지 않습니다."), error: error
+          "Unlock to copy your previous records. The original remains unchanged. Continue using this app for future edits.",
+          "잠금을 해제하면 기존 기록을 복사합니다. 원본은 보존되며 이후 편집은 새 앱에서 진행하세요.")
+        : existing
+          ? t(
+            "Enter your local passphrase. This Mac holds the encrypted records.",
+            "이 Mac에 암호화해 저장한 기록의 암호를 입력하세요.")
+          : t(
+            "Choose at least 12 characters. Keep the passphrase safe. It cannot be reset. Sample charts are never copied.",
+            "12자 이상 입력하고 암호를 안전하게 보관하세요. 재설정할 수 없습니다. 샘플은 복사하지 않습니다."), error: error
     ) {
       SecureField(t("Passphrase", "암호"), text: $password)
       if !existing { SecureField(t("Repeat passphrase", "암호 확인"), text: $confirm) }
@@ -45,7 +50,7 @@ struct Unlock: View {
         if s.demo {
           Button(t("Cancel", "취소")) { s.sheet = nil }.keyboardShortcut(.cancelAction)
         } else {
-          Button(t("Open sample family", "샘플 열기")) { s.samples() }
+          Button(t("Open demo clinic", "샘플 열기")) { s.samples() }
         }
         Spacer()
         if busy { ProgressView().controlSize(.small) }
@@ -59,7 +64,8 @@ struct Unlock: View {
             defer { busy = false }
             do {
               let (vault, data) = try await Task.detached {
-                try existing
+                if let old { return try Vault.migrate(from: old, to: url, password: pass) }
+                return try existing
                   ? Vault.unlock(url, password: pass)
                   : (Vault.create(url, password: pass), Household())
               }.value
@@ -77,7 +83,7 @@ struct Unlock: View {
     }.disabled(busy).interactiveDismissDisabled(busy)
   }
 }
-private struct CancelFormButton: View {
+struct CancelFormButton: View {
   let dirty: Bool
   let cancel: () -> Void
   @State private var confirming = false
@@ -94,49 +100,65 @@ private struct CancelFormButton: View {
   }
 }
 struct MemberForm: View {
-  let s: FamilyWorkspace
+  let s: EMRWorkspace
   var prior: Member? = nil
   @State private var name = ""
   @State private var relation = ""
   @State private var birth = ""
   @State private var contact = ""
+  @State private var registration = Registration()
   @State private var error = ""
   private var dirty: Bool {
     name != (prior?.name ?? "") || relation != (prior?.relation ?? "")
       || contact != (prior?.contact ?? "") || birth != (prior?.birth ?? "")
+      || registration != (prior?.records.registration ?? Registration())
   }
   var body: some View {
     FormFrame(
-      title: prior == nil ? t("Add family member", "가족 추가") : t("Edit member", "가족 정보 수정"),
+      title: prior == nil ? t("Register patient", "환자 등록") : t("Edit patient", "환자 정보 수정"),
       subtitle: s.demo
         ? t("Sample mode. Use fictional details only.", "샘플 모드입니다. 가상 정보만 입력하세요.")
         : t(
           "Only add someone whose records you are authorized to manage.",
-          "기록을 관리할 권한이 있는 가족만 추가하세요."), error: error
+          "기록을 관리할 권한이 있는 환자만 등록하세요."), error: error
     ) {
       TextField(t("Full name", "이름"), text: $name)
-      TextField(t("Relationship", "관계"), text: $relation)
+      HStack {
+        TextField(t("MRN · automatic if empty", "환자번호 · 미입력 시 자동"), text: $registration.number)
+        TextField(t("Patient group", "환자 구분"), text: $relation)
+      }
       TextField(t("Birth date · YYYY-MM-DD", "생년월일 · YYYY-MM-DD"), text: $birth).disabled(
         prior?.link != nil)
-      TextField(t("Contact (optional)", "연락처 (선택)"), text: $contact)
+      HStack {
+        TextField(t("Recorded sex", "성별"), text: $registration.sex)
+        TextField(t("Contact", "연락처"), text: $contact)
+      }
+      TextField(t("Address", "주소"), text: $registration.address)
+      TextField(t("Insurance or coverage", "보험 · 수급 구분"), text: $registration.coverage)
+      TextField(t("Emergency contact", "비상 연락처"), text: $registration.emergency)
       HStack {
         CancelFormButton(dirty: dirty) { s.sheet = nil }
         Spacer()
-        Button(prior == nil ? t("Add member", "가족 추가") : t("Save", "저장")) {
+        Button(prior == nil ? t("Register patient", "환자 등록") : t("Save", "저장")) {
           if let prior {
             do {
               guard prior.id == s.selected else { throw Issue.patient }
               try s.write {
                 try $0.update(
                   id: prior.id, name: name, relation: relation, birth: birth, contact: contact)
+                try $0.demographics(registration, for: prior.id)
               }
               s.sheet = nil
+            } catch ClinicalError.duplicateMRN {
+              self.error = t("This patient number is already assigned.", "이미 사용 중인 환자번호입니다.")
             } catch { self.error = saveError }
             return
           }
           let p = Member(name, relation, birth: birth, contact: contact, tint: s.book.members.count)
           do {
-            try s.addMember(p)
+            try s.addMember(p, registration: registration)
+          } catch ClinicalError.duplicateMRN {
+            self.error = t("This patient number is already assigned.", "이미 사용 중인 환자번호입니다.")
           } catch { self.error = saveError }
         }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || !Member.validBirth(birth))
           .keyboardShortcut(.defaultAction)
@@ -147,6 +169,7 @@ struct MemberForm: View {
         relation = prior.relation
         birth = prior.birth
         contact = prior.contact
+        registration = prior.records.registration
       }
     }.interactiveDismissDisabled(dirty)
   }
@@ -155,7 +178,7 @@ let soapLabels = [
   t("Subjective", "주관적 증상"), t("Objective", "객관적 소견"), t("Assessment", "평가"), t("Plan", "계획"),
 ]
 struct Editor: View {
-  let s: FamilyWorkspace
+  let s: EMRWorkspace
   let p: Member
   let k: Kind
   let prior: Entry?
@@ -285,7 +308,7 @@ private struct HistoryItem: View {
   }
 }
 struct Detail: View {
-  let s: FamilyWorkspace
+  let s: EMRWorkspace
   let p: Member
   let e: Entry
   @State private var error = ""
@@ -310,7 +333,7 @@ struct Detail: View {
         }
       }.frame(height: 245)
       HStack {
-        if e.source == nil {
+        if e.source == nil && e.clinicalID == nil {
           Button(action) { confirm = true }
           if !e.closed { Button(t("Edit", "수정")) { s.sheet = .edit(p.id, e.kind, e) } }
         }
@@ -331,7 +354,7 @@ struct Detail: View {
   }
 }
 struct Exchange: View {
-  let s: FamilyWorkspace
+  let s: EMRWorkspace
   let p: Member
   @State private var endpoint = ""
   @State private var token = ""
@@ -366,8 +389,8 @@ struct Exchange: View {
         }
         Toggle(
           t(
-            "I verified both identities. Link this FHIR patient to this family member.",
-            "양쪽 신원을 확인했습니다. 이 FHIR 환자와 가족을 연결합니다."), isOn: $confirmed)
+            "I verified both identities. Link this FHIR patient to this patient.",
+            "양쪽 신원을 확인했습니다. 이 FHIR 환자와 환자를 연결합니다."), isOn: $confirmed)
         Text(
           t(
             "Local snapshots only. Later changes or deletions on the server are not synchronized.",

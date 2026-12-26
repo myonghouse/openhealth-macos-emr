@@ -33,6 +33,7 @@ public struct Entry: Codable, Identifiable, Equatable, Sendable {
   public var visit: VisitNote?
   public var closed = false
   public var source: String?
+  public internal(set) var clinicalID: UUID?
   public var recorded = Date()
   public init(
     _ kind: Kind, _ title: String, _ note: String = "", date: Date = Date(), metric: Metric? = nil,
@@ -82,7 +83,10 @@ public struct Member: Codable, Identifiable, Equatable, Sendable {
   public var contact: String
   public var tint: Int
   public fileprivate(set) var link: String?
-  public fileprivate(set) var history: [Entry] = []
+  public internal(set) var clinical: ClinicalChart?
+  public var records: ClinicalChart { clinical ?? ClinicalChart() }
+  public var mrn: String { records.mrn.isEmpty ? String(id.uuidString.prefix(8)) : records.mrn }
+  public internal(set) var history: [Entry] = []
   public init(
     _ name: String, _ relation: String, birth: String = "", contact: String = "", tint: Int = 0
   ) {
@@ -111,7 +115,7 @@ public struct Member: Codable, Identifiable, Equatable, Sendable {
   }
 }
 public struct Household: Codable, Equatable, Sendable {
-  public private(set) var members: [Member] = []
+  public internal(set) var members: [Member] = []
   public init() {}
   public subscript(_ id: UUID?) -> Member? { members.first { $0.id == id } }
   public mutating func register(_ person: Member) throws {
@@ -119,8 +123,9 @@ public struct Household: Codable, Equatable, Sendable {
     p.name = p.name.trimmingCharacters(in: .whitespacesAndNewlines)
     guard p.tint >= 0, !p.name.isEmpty, p.name.count <= 100, p.relation.count <= 60,
       p.contact.count <= 200,
-      Member.validBirth(p.birth), members.count < 200, self[p.id] == nil, p.history.isEmpty,
-      p.link == nil
+      Member.validBirth(p.birth), members.count < 10000, self[p.id] == nil,
+      !members.contains(where: { $0.mrn == p.mrn }), p.history.isEmpty,
+      p.link == nil, p.clinical == nil
     else { throw Issue.invalid }
     members.append(p)
   }
@@ -141,10 +146,14 @@ public struct Household: Codable, Equatable, Sendable {
   public mutating func save(_ e: Entry, for id: UUID, expecting prior: Entry? = nil) throws {
     var fresh = try e.validated()
     guard let index = members.firstIndex(where: { $0.id == id }), e.source == nil,
+      e.clinicalID == nil,
       !members.contains(where: { $0.id != id && $0.history.contains { $0.id == e.id } })
     else { throw Issue.patient }
     let last = members[index].history.last { $0.id == fresh.id }
-    guard last == prior, prior == nil || (prior?.kind == fresh.kind && prior?.source == nil) else {
+    guard last == prior,
+      prior == nil
+        || (prior?.kind == fresh.kind && prior?.source == nil && prior?.clinicalID == nil)
+    else {
       throw Issue.conflict
     }
     if let prior {

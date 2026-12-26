@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
   <key>CFBundleIdentifier</key><string>us.myong.openhealth.family</string>
-  <key>CFBundleName</key><string>OpenHealth Family</string>
-  <key>CFBundleDisplayName</key><string>OpenHealth Family</string>
-  <key>CFBundleExecutable</key><string>FamilyEMR</string>
+  <key>CFBundleName</key><string>OpenHealth EMR</string>
+  <key>CFBundleDisplayName</key><string>OpenHealth EMR</string>
+  <key>CFBundleExecutable</key><string>OpenHealthEMR</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleIconFile</key><string>AppIcon.icns</string>
-  <key>CFBundleShortVersionString</key><string>0.1.0</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>0.2.0</string>
+  <key>CFBundleVersion</key><string>2</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleLocalizations</key><array><string>en</string><string>ko</string></array>
   <key>LSMinimumSystemVersion</key><string>14.0</string>

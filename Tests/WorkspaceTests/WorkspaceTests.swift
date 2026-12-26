@@ -1,14 +1,14 @@
 import ChartKit
 import XCTest
 
-@testable import FamilyEMR
+@testable import OpenHealthEMR
 
 final class WorkspaceTests: XCTestCase {
   let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
   var file: URL { dir.appendingPathComponent("family.emr") }
   override func tearDown() { try? FileManager.default.removeItem(at: dir) }
   @MainActor func testNewMemberBecomesActiveAndReselectPreservesTab() async throws {
-    let app = FamilyWorkspace(storageURL: file)
+    let app = EMRWorkspace(storageURL: file)
     let p = Member("Added member", "Sibling", birth: "1981-06-01")
     app.sheet = .member
     try app.addMember(p)
@@ -21,7 +21,7 @@ final class WorkspaceTests: XCTestCase {
     XCTAssertEqual(app.metric, .weight)
   }
   @MainActor func testSamplesNeverPersist() async throws {
-    let app = FamilyWorkspace(storageURL: file)
+    let app = EMRWorkspace(storageURL: file)
     XCTAssertTrue(app.demo)
     let id = try XCTUnwrap(app.selected)
     try app.write { try $0.save(Entry(.visit, "Synthetic"), for: id) }
@@ -30,7 +30,7 @@ final class WorkspaceTests: XCTestCase {
     XCTAssertNil(app.book[id])
   }
   @MainActor func testSelectionCannotRetargetOpenEditor() async throws {
-    let app = FamilyWorkspace(storageURL: file)
+    let app = EMRWorkspace(storageURL: file)
     let first = try XCTUnwrap(app.selected)
     let second = app.book.members[1].id
     app.sheet = .edit(first, .visit, nil)
@@ -41,7 +41,7 @@ final class WorkspaceTests: XCTestCase {
     XCTAssertEqual(app.selected, second)
   }
   @MainActor func testDelayedUnlockAfterSleepIgnored() async throws {
-    let app = FamilyWorkspace(storageURL: file)
+    let app = EMRWorkspace(storageURL: file)
     app.sheet = .unlock
     let ticket = app.session
     let v = try Vault.create(file, password: "synthetic-test-only")
@@ -54,7 +54,7 @@ final class WorkspaceTests: XCTestCase {
   }
   @MainActor func testLockedUnlockInvalidated() async throws {
     let v = try Vault.create(file, password: "synthetic-test-only")
-    let app = FamilyWorkspace(storageURL: file)
+    let app = EMRWorkspace(storageURL: file)
     XCTAssertTrue(app.locked)
     let ticket = app.session
     app.lock()
@@ -65,7 +65,7 @@ final class WorkspaceTests: XCTestCase {
   }
   @MainActor func testIdleClearsAllAndNoOpPreservesBackup() async throws {
     let v = try Vault.create(file, password: "synthetic-test-only")
-    let app = FamilyWorkspace(storageURL: file)
+    let app = EMRWorkspace(storageURL: file)
     app.open(v, Household(), session: app.session)
     let p = Member("Test", "", birth: "1991-01-01")
     try app.write { try $0.register(p) }

@@ -19,22 +19,27 @@ for points in [16, 32, 128, 256, 512] {
       ending: NSColor(srgbRed: 0.05, green: 0.25, blue: 0.48, alpha: 1))!
     gradient.draw(in: tile, angle: -55)
     NSColor.white.setFill()
-    for (x, y, r) in [(405.0, 585.0, 118.0), (655, 550, 90)] {
-      NSBezierPath(ovalIn: NSRect(x: x - r, y: y - r, width: r * 2, height: r * 2)).fill()
-    }
+    NSBezierPath(
+      roundedRect: NSRect(x: 252, y: 203, width: 520, height: 602), xRadius: 80, yRadius: 80
+    ).fill()
+    let accent = NSColor(srgbRed: 0.01, green: 0.46, blue: 0.52, alpha: 1)
+    accent.setFill()
     for rect in [
-      NSRect(x: 212, y: 259, width: 386, height: 180),
-      NSRect(x: 620, y: 259, width: 172, height: 161),
+      NSRect(x: 342, y: 650, width: 204, height: 45),
+      NSRect(x: 342, y: 313, width: 335, height: 42),
     ] {
-      NSBezierPath(roundedRect: rect, xRadius: 75, yRadius: 75).fill()
+      NSBezierPath(roundedRect: rect, xRadius: 21, yRadius: 21).fill()
     }
-    NSColor(srgbRed: 0.0, green: 0.44, blue: 0.51, alpha: 1).setFill()
-    for rect in [
-      NSRect(x: 388, y: 288, width: 34, height: 122),
-      NSRect(x: 344, y: 332, width: 122, height: 34),
-    ] {
-      NSBezierPath(roundedRect: rect, xRadius: 9, yRadius: 9).fill()
+    accent.setStroke()
+    let wave = NSBezierPath()
+    wave.move(to: NSPoint(x: 308, y: 492))
+    for (x, y) in [(411.0, 492.0), (457, 572), (524, 409), (575, 505), (706, 505)] {
+      wave.line(to: NSPoint(x: x, y: y))
     }
+    wave.lineCapStyle = .round
+    wave.lineJoinStyle = .round
+    wave.lineWidth = 43
+    wave.stroke()
     NSGraphicsContext.restoreGraphicsState()
     let filename = "icon_\(points)x\(points)" + (scale == 2 ? "@2x" : "") + ".png"
     try image.representation(using: .png, properties: [:])!.write(
