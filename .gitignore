@@ -1,0 +1,12 @@
+.build/
+.swiftpm/
+dist/
+.DS_Store
+*.emr
+*.dicom
+*.dcm
+*.ohmarks
+*.p12
+*.pem
+.env*
+xcuserdata/

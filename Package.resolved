@@ -1,0 +1,13 @@
+{
+  "pins" : [
+    {
+      "identity" : "openhealth-macos-app",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/myonghouse/openhealth-macos-app.git",
+      "state" : {
+        "revision" : "60f4a0bcdc80a2471abdbc98e27fc45698a31467"
+      }
+    }
+  ],
+  "version" : 2
+}
