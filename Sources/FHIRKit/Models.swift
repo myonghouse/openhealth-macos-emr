@@ -3,14 +3,6 @@ import Foundation
 public enum SearchField: String, CaseIterable, Sendable {
   case name, identifier, id
 }
-public enum RecordKind: String, CaseIterable, Sendable {
-  case observation = "Observation"
-  case condition = "Condition"
-  case medication = "MedicationRequest"
-  case report = "DiagnosticReport"
-  case imaging = "ImagingStudy"
-  case encounter = "Encounter"
-}
 public enum FHIRFailure: Error, Equatable {
   case endpoint, invalidID, transport, denied, missing, unsupported, invalidData, mismatch, tooLarge
   case server(Int)
@@ -82,7 +74,7 @@ extension Dictionary where Key == String, Value == Any {
 
 enum Decoder {
   static func validID(_ s: String) -> Bool {
-    (1...64).contains(s.utf8.count)
+    (1...FHIRR4.idLimit).contains(s.utf8.count)
       && s.utf8.allSatisfy {
         (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 45
           || $0 == 46
@@ -119,7 +111,7 @@ enum Decoder {
     guard r.text("resourceType") == kind.rawValue, let id = r["id"] as? String, validID(id) else {
       throw FHIRFailure.invalidData
     }
-    let subject = r.object("subject").text("reference")
+    let subject = r.object(kind.patientField).text("reference")
     let reference = "Patient/" + patientID
     guard
       subject == reference

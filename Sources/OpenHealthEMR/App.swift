@@ -4,6 +4,7 @@ import Combine
 import SwiftUI
 
 @main @MainActor struct EMRApp: App {
+  @Environment(\.openWindow) private var openWindow
   @State private var state = EMRWorkspace()
   @NSApplicationDelegateAdaptor(Delegate.self) private var delegate
   var body: some Scene {
@@ -23,6 +24,11 @@ import SwiftUI
     }.defaultSize(width: 1330, height: 854).windowToolbarStyle(.unified)
       .commands {
         CommandGroup(replacing: .newItem) {
+          Button(t("Reception queue", "기관 접수 대기열")) { openWindow(id: "reception-queue") }
+            .disabled(state.locked || state.demo)
+          Button(t("Facility follow-ups", "기관 재검 목록")) { openWindow(id: "follow-up-board") }
+            .disabled(state.locked || state.demo)
+          Button(t("My health records", "내 건강 기록")) { openWindow(id: "my-records") }
           Button(t("Register patient", "환자 등록")) { state.sheet = .member }.keyboardShortcut(
             "n", modifiers: [.command, .shift]
           ).disabled(state.locked || state.sheet != nil)
@@ -34,6 +40,26 @@ import SwiftUI
             state.demo || state.locked || state.sheet != nil)
         }
       }
+    Window(t("Reception queue", "기관 접수 대기열"), id: "reception-queue") {
+      if state.locked || state.demo {
+        Text(t("Unlock a staff workspace to view the queue.", "직원 작업 공간을 잠금 해제하세요."))
+      } else {
+        ReceptionQueue().id(state.session).frame(minWidth: 480, minHeight: 420)
+          .environment(\.locale, displayLocale)
+      }
+    }.defaultSize(width: 640, height: 700)
+    Window(t("Facility follow-ups", "기관 재검 목록"), id: "follow-up-board") {
+      if state.locked || state.demo {
+        Text(t("Unlock a staff workspace to view follow-ups.", "직원 작업 공간을 잠금 해제하세요."))
+      } else {
+        FollowUpBoard().id(state.session).frame(minWidth: 480, minHeight: 420)
+          .environment(\.locale, displayLocale)
+      }
+    }.defaultSize(width: 640, height: 700)
+    Window(t("My health records", "내 건강 기록"), id: "my-records") {
+      MyRecords().id(state.session).frame(minWidth: 480, minHeight: 420)
+        .environment(\.locale, displayLocale)
+    }.defaultSize(width: 640, height: 700)
   }
 }
 final class Delegate: NSObject, NSApplicationDelegate {
@@ -64,6 +90,8 @@ struct Root: View {
         if let p = s.book[id] { Editor(s: s, p: p, k: k, prior: old) }
       case .detail(let id, let entry): if let p = s.book[id] { Detail(s: s, p: p, e: entry) }
       case .exchange(let id): if let p = s.book[id] { Exchange(s: s, p: p) }
+      case .integratedEMR(let id):
+        if let patient = s.book[id] { IntegratedEMRSheet(workspace: s, patient: patient) }
       }
     }
     .alert(

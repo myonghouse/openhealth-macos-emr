@@ -37,7 +37,7 @@ enum Demo {
   }
   static func records(_ kind: RecordKind, id: String) -> [Object] {
     let offset = (Int(id.suffix(2)) ?? 42) - 42
-    let base: Object = ["subject": ["reference": "Patient/" + id], "resourceType": kind.rawValue]
+    let base: Object = [kind.patientField: ["reference": "Patient/" + id], "resourceType": kind.rawValue]
     if kind == .observation {
       let metrics: [(String, String, String, [Double])] = [
         (
@@ -80,6 +80,8 @@ enum Demo {
       entries = ko ? ["외래 방문", "건강 검진"] : ["Outpatient visit", "Annual examination"]
     case .imaging:
       entries = ko ? ["흉부 X선", "복부 초음파"] : ["Chest radiograph", "Abdominal ultrasound"]
+    case .allergy: entries = ko ? ["꽃가루"] : ["Pollen"]
+    case .service: entries = ko ? ["혈액 검사 의뢰"] : ["Blood test request"]
     case .medication: entries = ko ? ["세티리진"] : ["Cetirizine"]
     default: entries = []
     }
@@ -88,7 +90,12 @@ enum Demo {
       r["id"] = kind.rawValue + "-" + id + "-" + String(index)
       let date = index == 0 ? "2026-10-16" : "2026-07-06"
       switch kind {
-      case .condition:
+      case .service:
+        r["code"] = ["text": title]
+        r["authoredOn"] = date
+        r["status"] = "active"
+        r["intent"] = "order"
+      case .condition, .allergy:
         r["code"] = ["text": title]
         r["clinicalStatus"] = ["text": "active"]
         r["recordedDate"] = date
@@ -143,11 +150,11 @@ enum Demo {
       let kinds: [Object] = RecordKind.allCases.map {
         [
           "type": $0.rawValue, "interaction": [["code": "search-type"]],
-          "searchParam": [["name": "patient"]],
+          "searchParam": [["name": RecordKind.patientSearch]],
         ]
       }
       return try json([
-        "resourceType": "CapabilityStatement", "rest": [["mode": "server", "resource": kinds]],
+        "resourceType": "CapabilityStatement", "fhirVersion": FHIRR4.version, "rest": [["mode": "server", "resource": kinds]],
       ])
     case "Patient":
       let rows = names.indices.filter { i in
@@ -159,7 +166,7 @@ enum Demo {
       }.map(patient)
       return try bundle(rows, limit: 10)
     default:
-      if let kind = RecordKind(rawValue: url.lastPathComponent), let id = param("patient") {
+      if let kind = RecordKind(rawValue: url.lastPathComponent), let id = param(RecordKind.patientSearch) {
         return try bundle(records(kind, id: id), limit: 60)
       }
       if let i = names.indices.first(where: { url.lastPathComponent == "demo-" + String(1042 + $0) }

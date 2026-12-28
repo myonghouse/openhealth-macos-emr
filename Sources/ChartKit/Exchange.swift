@@ -16,13 +16,15 @@ public struct ImportBatch: Sendable {
   public func acceptsConfirmation(_ text: String) -> Bool {
     !nameMismatch || (!text.isEmpty && text == URL(string: key)?.lastPathComponent)
   }
-  public static let types = RecordKind.allCases.map(\.rawValue)
+  // New browser types must not silently become generic chart reports.
+  private static let importable: [RecordKind] = [.observation, .condition, .medication, .report, .imaging, .encounter]
+  public static let types = importable.map(\.rawValue)
   public static func fetch(
     for person: Member, patient: String, resource: String, endpoint: String, bearer: String,
     sample: Bool
   ) async throws -> Self {
     let api = try sample ? FHIRClient.demo : FHIRClient(endpoint: endpoint, bearer: bearer)
-    guard let kind = RecordKind(rawValue: resource), !patient.isEmpty else { throw Issue.invalid }
+    guard let kind = RecordKind(rawValue: resource), importable.contains(kind), !patient.isEmpty else { throw Issue.invalid }
     let other = try await api.patient(patient)
     let key = api.base.appendingPathComponent("Patient").appendingPathComponent(other.id)
       .absoluteString

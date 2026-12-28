@@ -8,6 +8,24 @@ public struct FHIRClient: Sendable {
   private let send: Transport
   static let maximumBytes = 16 * 1024 * 1024
 
+  static func supportsR4Media(_ value: String?) -> Bool {
+    guard let value else { return false }
+    let parts = value.components(separatedBy: ";").map { $0.trimmingCharacters(in: .whitespaces) }
+    guard let mime = parts.first, ["application/json", "application/fhir+json"].contains(mime.lowercased())
+    else { return false }
+    var declared = false
+    for parameter in parts.dropFirst() {
+      let pair = parameter.components(separatedBy: "=").map { $0.trimmingCharacters(in: .whitespaces) }
+      guard pair.first?.lowercased() == "fhirversion" else { continue }
+      guard !declared, pair.count == 2 else { return false }
+      declared = true
+      let raw = pair[1]
+      let version = raw.hasPrefix("\"") && raw.hasSuffix("\"") ? String(raw.dropFirst().dropLast()) : raw
+      guard ["4.0", "4.0.0", FHIRR4.version].contains(version) else { return false }
+    }
+    return true
+  }
+
   public static let demo = FHIRClient(
     base: URL(string: "https://demo.invalid/fhir")!, token: "", isDemo: true,
     send: { try Demo.respond($0) })
@@ -41,6 +59,10 @@ public struct FHIRClient: Sendable {
     guard result.text("resourceType") == "CapabilityStatement" else {
       throw FHIRFailure.invalidData
     }
+    if let version = result["fhirVersion"] {
+      guard let version = version as? String, ["4.0.0", FHIRR4.version].contains(version)
+      else { throw FHIRFailure.unsupported }
+    }
     let resources = result.rows("rest").filter { $0.text("mode") == "server" }.flatMap {
       $0.rows("resource")
     }
@@ -48,7 +70,7 @@ public struct FHIRClient: Sendable {
       resources.contains { resource in
         resource.text("type") == kind.rawValue
           && resource.rows("interaction").contains { $0.text("code") == "search-type" }
-          && resource.rows("searchParam").contains { $0.text("name") == "patient" }
+          && resource.rows("searchParam").contains { $0.text("name") == RecordKind.patientSearch }
       }
     }
   }
@@ -72,7 +94,7 @@ public struct FHIRClient: Sendable {
   {
     guard Decoder.validID(patientID) else { throw FHIRFailure.invalidID }
     return try await page(
-      kind.rawValue, [URLQueryItem(name: "patient", value: patientID)], next: next
+      kind.rawValue, [URLQueryItem(name: RecordKind.patientSearch, value: patientID)], next: next
     ) {
       try Decoder.record($0, kind: kind, patientID: patientID, base: base)
     }
@@ -164,6 +186,10 @@ private final class Network: NSObject, URLSessionTaskDelegate {
     guard http.statusCode == 200 else {
       bytes.task.cancel()
       return (Data(), http.statusCode)
+    }
+    guard FHIRClient.supportsR4Media(http.value(forHTTPHeaderField: "Content-Type")) else {
+      bytes.task.cancel()
+      throw FHIRFailure.unsupported
     }
     guard response.expectedContentLength <= FHIRClient.maximumBytes else {
       bytes.task.cancel()

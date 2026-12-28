@@ -69,3 +69,11 @@ Use Xcode 26+ with the macOS SDK. Run `swift test`, then `swift run OpenHealthEM
 [Review notes](docs/review.md) cover interface and behavior checks. This personal, single-user application has no clinical validation, multi-user access controls, authenticated clinician signatures or regulatory certification. It is unsuitable as a clinic’s production record system.
 
 [Outpatient workflow coverage and remaining work](docs/emr-coverage.md)
+
+## Independent server chart
+
+Open a local patient outside sample mode and choose **EMR server**. Supply the HTTPS origin of the Spring gateway, a session-only bearer token and the independently verified server patient ID twice. Confirm the identity before reading. Review each append before sending. Closing the sheet or locking clears the connection. This workflow does not use a FHIR endpoint or upload your local chart.
+
+The service checks the patient list and emr.read scope, plus emr.write for changes. Choose Custom to record a local type and a JSON map of string fields. See [workflow coverage](docs/emr-coverage.md).
+
+Choose **Clinic desk** in the verified server sheet and enter the payer ID separately. Use the desk for registration, itemized charges, recorded receipts and refunds, local insurance preparation and daily reconciliation. The clinical and desk permissions are independent. See [desk permissions and limits](docs/emr-coverage.md#clinic-desk).

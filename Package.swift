@@ -8,12 +8,13 @@ let package = Package(
     .executable(name: "OpenHealthEMR", targets: ["OpenHealthEMR"]),
     .library(name: "ChartKit", targets: ["ChartKit"]),
   ],
+  dependencies: [.package(url: "https://github.com/apple/swift-protobuf.git", exact: "1.31.1")],
   targets: [
     .target(name: "FHIRKit"),
     .target(name: "FHIRBrowser", dependencies: ["FHIRKit"]),
     .testTarget(name: "FHIRKitTests", dependencies: ["FHIRKit"]),
     .target(name: "ChartKit", dependencies: ["FHIRKit"]),
-    .executableTarget(name: "OpenHealthEMR", dependencies: ["ChartKit", "FHIRBrowser"]),
+    .executableTarget(name: "OpenHealthEMR", dependencies: ["ChartKit", "FHIRBrowser", .product(name: "SwiftProtobuf", package: "swift-protobuf")]),
     .testTarget(name: "WorkspaceTests", dependencies: ["OpenHealthEMR", "ChartKit"]),
     .testTarget(name: "ChartKitTests", dependencies: ["ChartKit"]),
   ])

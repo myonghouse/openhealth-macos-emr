@@ -51,6 +51,18 @@ struct PatientChart: View {
         }.padding(.bottom, 24)
       }
     }.padding(.horizontal, 18).padding(.top, 16)
+      .toolbar {
+        ToolbarItem {
+          Button {
+            s.integratedEMR.clear()
+            s.sheet = .integratedEMR(p.id)
+          } label: {
+            Label(t("EMR server", "EMR 서버"), systemImage: "server.rack")
+          }
+          .disabled(s.demo || s.locked)
+          .help(t("Explicit non-FHIR server workflow", "명시적 비 FHIR 서버 작업"))
+        }
+      }
   }
 }
 struct Heading: View {
@@ -139,16 +151,8 @@ struct MetricTile: View {
         Text(metric.unit).foregroundStyle(.secondary).font(.callout)
       }
       if let last = readings.last {
-        Chart(readings.suffix(12)) { r in
-          LineMark(x: .value("Date", r.date), y: .value(metric.label, r.value ?? 0)).lineStyle(
-            StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
-          if r.id == last.id {
-            PointMark(x: .value("Date", r.date), y: .value(metric.label, r.value ?? 0)).symbolSize(
-              35)
-          }
-        }.foregroundStyle(metric.color).chartXAxis(.hidden).chartYAxis(.hidden).chartYScale(
-          domain: .automatic(includesZero: false)
-        ).frame(height: 42).padding(.horizontal, 4)
+        TrendChart(readings: Array(readings.suffix(12)), metric: metric, compact: true)
+          .frame(height: 42).padding(.horizontal, 4)
         Text(shortDate(last.date)).font(.caption).foregroundStyle(.secondary)
       } else {
         Text(t("Add a reading", "측정값 추가")).foregroundStyle(.secondary).frame(height: 65)
@@ -250,16 +254,22 @@ struct Overview: View {
 struct Timeline: View {
   let s: EMRWorkspace
   let p: Member
+  @State private var index: TimelineIndex?
+  @State private var results: TimelineIndex.Results?
+  @State private var offset = 0
   @State private var q = ""
   @State private var filter: Kind?
+  private struct Search: Equatable {
+    let revision: UUID?
+    let text: String
+    let kind: Kind?
+  }
   var body: some View {
-    let rows = p.entries.filter {
-      (filter == nil || $0.kind == filter)
-        && $0.matches(q)
-    }
+    let window = results?.window(at: offset)
+    let search = Search(revision: index?.revision, text: q, kind: filter)
     VStack(alignment: .leading, spacing: 13) {
       HStack {
-        Heading(t("All records", "전체 기록") + "  ·  \(rows.count)")
+        Heading(t("All records", "전체 기록") + "  ·  \(window?.count ?? 0)")
         TextField(t("Search notes", "기록 검색"), text: $q).textFieldStyle(.roundedBorder).frame(
           width: 200)
         Picker(t("Record type", "기록 유형"), selection: $filter) {
@@ -267,19 +277,52 @@ struct Timeline: View {
           ForEach(Kind.allCases, id: \.self) { Text($0.label).tag(Optional($0)) }
         }.labelsHidden().frame(width: 145)
       }
-      let now = Date()
-      let upcoming = rows.filter { $0.date > now }
-      let past = rows.filter { $0.date <= now }
-      LazyVStack(alignment: .leading, spacing: 8) {
-        if !upcoming.isEmpty {
-          Text(t("Upcoming", "예정")).font(.headline).foregroundStyle(ink)
-          Rows(s: s, p: p, rows: upcoming.reversed())
-          Divider()
-          Text(t("History", "지난 기록")).font(.headline)
+      if let window {
+        if window.count > TimelineIndex.Window.limit {
+          HStack {
+            Button(t("Previous records", "이전 기록")) {
+              offset = window.offset - TimelineIndex.Window.limit
+            }.disabled(window.offset == 0)
+            Text("\(window.offset + 1)–\(min(window.offset + TimelineIndex.Window.limit, window.count)) / \(window.count)")
+            Button(t("Next records", "다음 기록")) {
+              offset = window.offset + TimelineIndex.Window.limit
+            }.disabled(window.offset + TimelineIndex.Window.limit >= window.count)
+          }
         }
-        Rows(s: s, p: p, rows: past)
+        LazyVStack(alignment: .leading, spacing: 8) {
+          if !window.upcoming.isEmpty {
+            Text(t("Upcoming", "예정")).font(.headline).foregroundStyle(ink)
+            Rows(s: s, p: p, rows: window.upcoming)
+            if !window.past.isEmpty {
+              Divider()
+              Text(t("History", "지난 기록")).font(.headline)
+            }
+          }
+          if !window.past.isEmpty || window.count == 0 {
+            Rows(s: s, p: p, rows: window.past)
+          }
+        }
+      } else {
+        ProgressView()
       }
     }.card()
+    .task(id: p.history) {
+      index = nil
+      results = nil
+      let fresh = await TimelineIndex.build(p)
+      if !Task.isCancelled { index = fresh }
+    }
+    .task(id: search) {
+      guard let index else { return }
+      results = nil
+      do {
+        if !search.text.isEmpty { try await Task.sleep(for: .milliseconds(120)) }
+        let rows = try await index.search(search.text, kind: search.kind)
+        try Task.checkCancellation()
+        offset = 0
+        results = rows
+      } catch is CancellationError { return } catch { return }
+    }
   }
 }
 struct Care: View {
@@ -320,10 +363,8 @@ struct Trends: View {
           Text(num(last.value) + " " + s.metric.unit).font(.largeTitle.bold())
           Text(shortDate(last.date)).foregroundStyle(.secondary)
         }
-        Chart(rows) { r in
-          LineMark(x: .value("Date", r.date), y: .value(s.metric.label, r.value ?? 0))
-          PointMark(x: .value("Date", r.date), y: .value(s.metric.label, r.value ?? 0))
-        }.chartXScale(range: .plotDimension(padding: 14)).chartYAxisLabel(
+        TrendChart(readings: rows, metric: s.metric)
+          .chartXScale(range: .plotDimension(padding: 14)).chartYAxisLabel(
           s.metric.unit, position: .trailing, alignment: .center, spacing: 8
         ).chartYScale(domain: .automatic(includesZero: false)).foregroundStyle(s.metric.color)
           .frame(height: 205)

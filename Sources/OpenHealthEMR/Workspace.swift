@@ -79,6 +79,7 @@ enum Sheet: Identifiable {
   case workflow(Workflow)
   case unlock
   case exchange(UUID)
+  case integratedEMR(UUID)
   var id: String {
     switch self {
     case .member: return "member"
@@ -89,10 +90,12 @@ enum Sheet: Identifiable {
     case .workflow(let w): return w.id.uuidString
     case .unlock: return "unlock"
     case .exchange(let id): return "exchange-" + id.uuidString
+    case .integratedEMR(let id): return "integrated-emr-" + id.uuidString
     }
   }
 }
 @MainActor @Observable final class EMRWorkspace {
+  let integratedEMR = IntegratedEMRSession()
   var focusedVisitID: UUID?
   var workspace: Desk = .queue
   var workID: UUID?
@@ -160,6 +163,7 @@ enum Sheet: Identifiable {
     selected = book.members.first?.id
   }
   func reset() {
+    integratedEMR.clear()
     desk = .queue
     workID = nil
     sheet = nil
@@ -174,6 +178,8 @@ enum Sheet: Identifiable {
     metric = .pulse
   }
   func lock() {
+    integratedEMR.clear()
+    if case .integratedEMR = sheet { sheet = nil }
     // Invalidate pending unlock work even if a passphrase sheet was shown from the sample.
     if demo {
       if case .unlock = sheet {

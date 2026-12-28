@@ -35,6 +35,8 @@ final class ClientTests: XCTestCase {
   func testAllRecordKinds() async throws {
     let kinds = try await FHIRClient.demo.capabilities()
     XCTAssertEqual(kinds, RecordKind.allCases)
+    XCTAssertEqual(kinds.first, .observation)
+    XCTAssertEqual(kinds.count, 8)
     for kind in kinds {
       let page = try await FHIRClient.demo.records(kind, for: "demo-1042")
       XCTAssertFalse(page.items.isEmpty)
@@ -150,5 +152,34 @@ final class ClientTests: XCTestCase {
     XCTAssertTrue(m.patients.isEmpty)
     XCTAssertTrue(m.records.isEmpty)
     XCTAssertNil(m.nextPage)
+  }
+}
+
+extension ClientTests {
+  func testR4MediaAndCapabilities() async throws {
+    for type in ["application/json", "application/fhir+json; fhirVersion=4.0",
+      "application/fhir+json; FHIRVERSION=\"4.0.1\""] {
+      XCTAssertTrue(FHIRClient.supportsR4Media(type))
+    }
+    for type in ["text/html", "application/fhir+json; fhirVersion=4.3",
+      "application/json; fhirVersion=4.0;fhirVersion=5.0"] {
+      XCTAssertFalse(FHIRClient.supportsR4Media(type))
+    }
+    let r5 = try fixture(#"{"resourceType":"CapabilityStatement","fhirVersion":"5.0.0"}"#)
+    try await rejection(.unsupported) { _ = try await r5.capabilities() }
+  }
+
+  func testReferencePathsAndUnknownExtension() throws {
+    let endpoint = try XCTUnwrap(URL(string: base))
+    for kind in RecordKind.allCases {
+      let field = kind == .allergy ? "patient" : "subject"
+      var r: Object = ["resourceType":kind.rawValue,"id":"r",
+        field:["reference":"Patient/a"],"extension":[["url":"https://example.org/flag","valueBoolean":true]]]
+      let item = try Decoder.record(r, kind: kind, patientID: "a", base: endpoint)
+      XCTAssertTrue(item.json.contains("valueBoolean"))
+      r[field] = ["reference":"Patient/b"]
+      r[field == "patient" ? "subject" : "patient"] = ["reference":"Patient/a"]
+      XCTAssertThrowsError(try Decoder.record(r, kind: kind, patientID: "a", base: endpoint))
+    }
   }
 }

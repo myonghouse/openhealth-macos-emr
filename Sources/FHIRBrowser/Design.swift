@@ -18,6 +18,8 @@ extension RecordKind {
     case .imaging: return t("Imaging", "의료 영상")
     case .condition: return t("Conditions", "진단 기록")
     case .medication: return t("Medications", "처방 기록")
+    case .allergy: return t("Allergies and intolerances", "알레르기 및 불내성")
+    case .service: return t("Service requests", "검사·처치 의뢰")
     case .encounter: return t("Visits", "진료 이력")
     }
   }
@@ -28,6 +30,8 @@ extension RecordKind {
     case .imaging: return "viewfinder"
     case .condition: return "stethoscope"
     case .medication: return "pills"
+    case .allergy: return "exclamationmark.triangle"
+    case .service: return "list.clipboard"
     case .encounter: return "calendar"
     }
   }
