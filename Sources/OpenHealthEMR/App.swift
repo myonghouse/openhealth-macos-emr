@@ -9,7 +9,7 @@ import SwiftUI
   var body: some Scene {
     Window("OpenHealth EMR", id: "chart") {
       Root(s: state).frame(minWidth: 1050, minHeight: 690)
-        .tint(ink).environment(\.locale, displayLocale)
+        .environment(\.locale, displayLocale)
         #if DEBUG
           .preferredColorScheme(
             CommandLine.arguments.contains("--screens")
@@ -20,7 +20,7 @@ import SwiftUI
             if CommandLine.arguments.contains("--screens") { await screenshots(state) }
           #endif
         }
-    }.defaultSize(width: 1330, height: 854).windowToolbarStyle(.unifiedCompact)
+    }.defaultSize(width: 1330, height: 854).windowToolbarStyle(.unified)
       .commands {
         CommandGroup(replacing: .newItem) {
           Button(t("Register patient", "환자 등록")) { state.sheet = .member }.keyboardShortcut(

@@ -4,12 +4,9 @@ import SwiftUI
 
 extension View {
   func card(_ pad: CGFloat = 14) -> some View {
-    padding(pad).frame(maxWidth: .infinity, alignment: .leading)
-      .background(
-        Color(nsColor: .controlBackgroundColor),
-        in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-      )
-      .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.primary.opacity(0.065)))
+    GroupBox {
+      self.frame(maxWidth: .infinity, alignment: .leading).padding(max(0, pad - 8))
+    }
   }
   @ViewBuilder func primaryActionStyle() -> some View {
     #if compiler(>=6.2)

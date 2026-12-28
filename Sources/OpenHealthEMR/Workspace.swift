@@ -10,12 +10,7 @@ func shortDate(_ d: Date) -> String {
   d.formatted(.dateTime.month(.abbreviated).day().year().locale(displayLocale))
 }
 func num(_ v: Double?) -> String { v?.formatted(.number.precision(.fractionLength(0...2))) ?? "—" }
-let ink = Color(
-  nsColor: NSColor(name: nil) { appearance in
-    appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-      ? NSColor(red: 0.15, green: 0.75, blue: 0.74, alpha: 1)
-      : NSColor(red: 0.0, green: 0.45, blue: 0.47, alpha: 1)
-  })
+let ink = Color.accentColor
 let palette: [Color] = [ink, .indigo, .pink, .blue, .orange, .purple]
 extension Metric {
   var label: String {
@@ -33,11 +28,7 @@ extension Metric {
   var color: Color {
     [
       .pink, ink,
-      Color(
-        nsColor: NSColor(name: nil) {
-          $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(red: 0.65, green: 0.63, blue: 1, alpha: 1) : .systemIndigo
-        }), .purple, .orange, .blue, .brown,
+      .indigo, .purple, .orange, .blue, .brown,
     ][Self.allCases.firstIndex(of: self)!]
   }
 }
@@ -46,16 +37,22 @@ extension Kind {
     [
       t("Visit", "진료"), t("Measurement", "측정"), t("Medication", "복약"), t("Allergy", "알레르기"),
       t("Condition", "건강 문제"), t("Follow-up", "후속 일정"), t("Imaging", "영상"), t("Report", "보고서"),
+      t("Immunization", "예방접종"), t("Procedure", "시술"), t("Patient goal", "환자 목표"),
+      t("Medical device", "의료기기"), t("Family history", "가족력"), t("Social history", "사회력"),
+      t("Care team", "진료팀"), t("Advance directive", "사전의료의향 기록"),
     ][Self.allCases.firstIndex(of: self)!]
   }
   var icon: String {
     [
       "stethoscope", "waveform.path.ecg", "pills.fill", "exclamationmark.triangle.fill",
       "cross.case.fill", "calendar", "square.stack.3d.up.fill", "doc.text.fill",
+      "syringe", "bandage", "target", "medical.thermometer", "person.2", "house",
+      "person.3", "doc.text",
     ][Self.allCases.firstIndex(of: self)!]
   }
   var color: Color {
-    [ink, .pink, .indigo, .orange, .blue, .purple, .blue, .brown][
+    [ink, .pink, .indigo, .orange, .blue, .purple, .blue, .brown,
+     .green, .blue, .orange, .indigo, .purple, .teal, .cyan, .secondary][
       Self.allCases.firstIndex(of: self)!]
   }
 }

@@ -3,6 +3,7 @@ import Foundation
 public enum Issue: Error { case invalid, conflict, locked, limit, patient, truncated }
 public enum Kind: String, CaseIterable, Codable, Sendable {
   case visit, measurement, medication, allergy, problem, followUp, imaging, report
+  case immunization, procedure, goal, device, familyHistory, socialHistory, careTeam, advanceDirective
 }
 public enum Metric: String, CaseIterable, Codable, Sendable {
   case pulse, weight, systolic, diastolic, temperature, saturation, glucose

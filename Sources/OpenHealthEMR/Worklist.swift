@@ -1,3 +1,4 @@
+import FHIRBrowser
 import ChartKit
 import SwiftUI
 
@@ -72,6 +73,7 @@ struct WorkFilter: Equatable {
   }
 }
 struct ClinicBoard: View {
+  @State private var browsing = false
   @Bindable var s: EMRWorkspace
   @State private var visibility = NavigationSplitViewVisibility.all
   @State private var filters = [Desk: WorkFilter]()
@@ -95,7 +97,13 @@ struct ClinicBoard: View {
       } detail: {
         detail(selected)
           .navigationTitle(scope.label)
+          .sheet(isPresented: $browsing) { FHIRBrowserView() }
           .toolbar {
+            ToolbarItem {
+              Button { browsing = true } label: {
+                Label(t("Browse FHIR", "FHIR 조회"), systemImage: "server.rack")
+              }.help(t("Browse FHIR", "FHIR 조회")).keyboardShortcut("b", modifiers: [.command, .shift])
+            }
             ToolbarItemGroup(placement: .primaryAction) {
               if scope == .queue, let selected, s.desk != nil {
                 Button {

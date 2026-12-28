@@ -20,6 +20,19 @@ final class ChartTests: XCTestCase {
     XCTAssertThrowsError(try h.register(a))
     XCTAssertEqual(h.members.count, 2)
   }
+  func testExtendedHistoryRoundTrip() throws {
+    var h = try fixture()
+    let kinds: [Kind] = [.immunization, .procedure, .goal, .device, .familyHistory,
+                         .socialHistory, .careTeam, .advanceDirective]
+    for kind in kinds {
+      try h.save(Entry(kind, kind.rawValue, "Synthetic note"), for: a.id)
+    }
+    let restored = try JSONDecoder().decode(Household.self, from: JSONEncoder().encode(h))
+    for kind in kinds {
+      XCTAssertEqual(restored[a.id]?.active(kind).first?.note, "Synthetic note")
+      XCTAssertTrue(try XCTUnwrap(restored[b.id]).active(kind).isEmpty)
+    }
+  }
   func testSeparateMembers() throws {
     var h = try fixture()
     let visit = Entry(.visit, "Review")
