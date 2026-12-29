@@ -2,6 +2,27 @@ import XCTest
 @testable import OpenHealthEMR
 
 final class AppointmentTests: XCTestCase {
+  func testChoicesWithoutAppointmentsCanContinue() throws {
+    var reply = OHMyAppointments()
+    reply.patientID = "self"
+    reply.page.number = 1
+    reply.page.snapshotID = "choices"
+    reply.page.nextToken = "more"
+    XCTAssertThrowsError(try AppointmentPage(reply))
+    var offer = OHMyBookingOffer()
+    offer.patientID = reply.patientID
+    offer.offerID = "choice"
+    offer.clinic = "clinic"
+    offer.service = "visit"
+    offer.action = .book
+    offer.slotID = "slot"
+    offer.slotVersion = 1
+    offer.startsAt = "2026-01-01T00:00:00Z"
+    offer.endsAt = "2026-01-01T00:10:00Z"
+    reply.offers = [offer]
+    XCTAssertEqual(try AppointmentPage(reply).links?.next?.number, 2)
+  }
+
   func testSelfScopeAndTime() throws {
     var reply = OHMyAppointments()
     reply.patientID = "self"

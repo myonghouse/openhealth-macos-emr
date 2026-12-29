@@ -52,7 +52,7 @@ struct ConnectionView: View {
     }.textFieldStyle(.roundedBorder).padding(24).frame(width: 480)
       .onAppear {
         endpoint =
-          model.client.isDemo ? "http://localhost:8080/api/fhir" : model.client.base.absoluteString
+          model.client.isDemo ? "http://127.0.0.1:8087/api/fhir" : model.client.base.absoluteString
       }
   }
 }

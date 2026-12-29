@@ -9,7 +9,7 @@ struct AppointmentPage {
     guard reply.hasPage, ClinicCollections.unique(reply.appointments, \.appointmentID)
     else { throw ClinicRPC.Failure.invalid }
     links = try ChartPageLinks.validate(reply.page, patient: reply.patientID,
-      count: reply.appointments.count, target: target)
+      count: max(reply.appointments.count, reply.offers.count), target: target)
     let dates = PatientDates()
     for r in reply.appointments {
       guard r.patientID == reply.patientID, r.version > 0,
