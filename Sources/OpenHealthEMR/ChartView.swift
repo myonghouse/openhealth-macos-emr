@@ -396,7 +396,7 @@ struct Imaging: View {
           Link(
             t("Get the viewer", "뷰어 다운로드"),
             destination: URL(
-              string: "https://github.com/myonghouse/openhealth-swift-imaging-viewer/releases")!)
+              string: "https://github.com/openhealth-fhir/openhealth-swift-imaging-viewer/releases")!)
         }
       }
       if installed {

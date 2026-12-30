@@ -1,10 +1,10 @@
 # OpenHealth EMR
 
-[![Build](https://github.com/myonghouse/openhealth-macos-emr/actions/workflows/build.yml/badge.svg)](https://github.com/myonghouse/openhealth-macos-emr/actions/workflows/build.yml)
+[![Build](https://github.com/openhealth-fhir/openhealth-macos-emr/actions/workflows/build.yml/badge.svg)](https://github.com/openhealth-fhir/openhealth-macos-emr/actions/workflows/build.yml)
 
 A local, single-user macOS 14+ chart and outpatient workflow app. English and Korean follow the system language. The demo contains fictional patients. Changes to the demo disappear when leaving it.
 
-[Download OpenHealth EMR for macOS](https://github.com/myonghouse/openhealth-macos-emr/releases/latest/download/OpenHealth-EMR-macOS.dmg) · [All releases](https://github.com/myonghouse/openhealth-macos-emr/releases)
+[Download OpenHealth EMR for macOS](https://github.com/openhealth-fhir/openhealth-macos-emr/releases/latest/download/OpenHealth-EMR-macOS.dmg) · [All releases](https://github.com/openhealth-fhir/openhealth-macos-emr/releases)
 
 Open the disk image and drag **OpenHealth EMR** to Applications. The universal build supports Apple silicon and Intel.
 
@@ -52,7 +52,7 @@ The integrated FHIRKit library powers both the chart importer and **Browse FHIR*
 
 Imports are read-only local snapshots. The app records selected fields, source identifiers and import time. It never writes to FHIR. The preview reports omitted records. Unsupported dates, excluded statuses and invalid values may be omitted. Each request is limited to 20 pages, 1,000 records and 8 MiB of decoded resource JSON. Downloads stop on conflicting pages. Selected final quantitative observations with recognized LOINC codes and matching units can appear as readings. Other resources remain reference records. They never populate an active medication or problem list automatically. Explicit retractions returned during a later import close the matching local entry while preserving history. Missing resources and other remote changes still require independent verification.
 
-**Imaging** shows study notes and FHIR ImagingStudy summaries. It opens the separately installed [OpenHealth Imaging](https://github.com/myonghouse/openhealth-swift-imaging-viewer/releases) app. Select the local DICOM files there and independently check patient identity. This handoff sends no chart data and does not retrieve pixels from a PACS.
+**Imaging** shows study notes and FHIR ImagingStudy summaries. It opens the separately installed [OpenHealth Imaging](https://github.com/openhealth-fhir/openhealth-swift-imaging-viewer/releases) app. Select the local DICOM files there and independently check patient identity. This handoff sends no chart data and does not retrieve pixels from a PACS.
 
 ## Storage and recovery
 
@@ -64,7 +64,7 @@ After a successful save the prior encrypted file is available as `Records.emr.ba
 
 ## Build and review
 
-Use Xcode 26+ with the macOS SDK. Run `swift test`, then `swift run OpenHealthEMR`. The [build workflow](https://github.com/myonghouse/openhealth-macos-emr/actions) tests and packages an ad hoc signed universal app for Apple silicon and Intel with `bash scripts/package.sh`. The CI artifact is a development build. Use the signed release for installation. Maintainers can run `bash scripts/distribute.sh` with a local Developer ID signing identity in `SIGN_ID` and a Keychain notary profile in `NOTARY_PROFILE`. Recreate the synthetic screenshots with `bash scripts/screenshots.sh`.
+Use Xcode 26+ with the macOS SDK. Run `swift test`, then `swift run OpenHealthEMR`. The [build workflow](https://github.com/openhealth-fhir/openhealth-macos-emr/actions) tests and packages an ad hoc signed universal app for Apple silicon and Intel with `bash scripts/package.sh`. The CI artifact is a development build. Use the signed release for installation. Maintainers can run `bash scripts/distribute.sh` with a local Developer ID signing identity in `SIGN_ID` and a Keychain notary profile in `NOTARY_PROFILE`. Recreate the synthetic screenshots with `bash scripts/screenshots.sh`.
 
 [Review notes](docs/review.md) cover interface and behavior checks. This personal, single-user application has no clinical validation, multi-user access controls, authenticated clinician signatures or regulatory certification. It is unsuitable as a clinic’s production record system.
 
