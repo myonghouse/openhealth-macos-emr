@@ -121,6 +121,19 @@ struct ClinicDICOM {
     throw Problem.invalid
   }
 
+  func instanceIDs(_ series: String) async throws -> [String] {
+    guard Self.validUID(series) else { throw Problem.invalid }
+    return try Self.ids(await fetch("/\(series)/instances", binary: false), tag: "00080018")
+  }
+
+  func verifiedInstance(_ series: String, sop: String) async throws -> Data {
+    guard Self.validUID(series), Self.validUID(sop) else { throw Problem.invalid }
+    let bytes = try await fetch("/\(series)/instances/\(sop)", binary: true)
+    guard bytes.count <= 128 * 1024 * 1024 else { throw Problem.tooLarge }
+    try Self.verify(bytes, study: study, series: series, sop: sop)
+    return bytes
+  }
+
   func download(_ series: String, instance: String? = nil) async throws -> URL {
     guard Self.validUID(series) else { throw Problem.invalid }
     let path = "/\(series)/instances"

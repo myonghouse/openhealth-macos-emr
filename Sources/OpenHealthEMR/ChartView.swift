@@ -1,5 +1,6 @@
 import ChartKit
 import Charts
+import ImagingViewer
 import SwiftUI
 
 extension View {
@@ -379,30 +380,25 @@ struct Trends: View {
 struct Imaging: View {
   let s: EMRWorkspace
   let p: Member
+  @State private var showingViewer = false
   var body: some View {
-    let installed =
-      NSWorkspace.shared.urlForApplication(
-        withBundleIdentifier: "us.myong.openhealth.imaging-viewer") != nil
-    HStack(spacing: 20) {
-      Image(systemName: "square.stack.3d.up.fill").font(.system(size: 38)).foregroundStyle(.blue)
-      VStack(alignment: .leading, spacing: 8) {
-        Heading("OpenHealth Imaging")
+    HStack(spacing: 16) {
+      Image(systemName: "square.stack.3d.up").font(.largeTitle)
+      VStack(alignment: .leading, spacing: 6) {
+        Heading(t("Local imaging", "로컬 영상"))
         Text(
           t(
-            "Open the viewer, then choose your local DICOM study. Verify the patient there. No chart data is sent.",
-            "뷰어에서 로컬 DICOM을 선택하고 환자를 확인하세요. 차트 정보는 전송하지 않습니다.")
-        ).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        if !installed {
-          Link(
-            t("Get the viewer", "뷰어 다운로드"),
-            destination: URL(
-              string: "https://github.com/openhealth-fhir/openhealth-swift-imaging-viewer/releases")!)
-        }
+            "Local files are independent of the chart. Verify the patient before reviewing.",
+            "로컬 영상은 차트와 독립적입니다. 열람 전 환자를 확인하세요.")
+        )
+        .foregroundStyle(.secondary)
       }
-      if installed {
-        Button(t("Launch viewer", "뷰어 실행")) { s.viewer() }.controlSize(.large).primaryActionStyle()
-      }
+      Spacer()
+      Button(t("Open DICOM viewer", "DICOM 뷰어 열기")) { showingViewer = true }
+        .controlSize(.large).primaryActionStyle()
     }.card(24)
+      .sheet(isPresented: $showingViewer) { EmbeddedImagingViewer() }
+      .onChange(of: p.id) { _, _ in showingViewer = false }
     VStack(alignment: .leading, spacing: 12) {
       Heading(t("Imaging studies", "영상 검사"), t("Record study", "검사 추가")) {
         s.sheet = .edit(p.id, .imaging, nil)

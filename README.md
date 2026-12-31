@@ -52,7 +52,9 @@ The integrated FHIRKit library powers both the chart importer and **Browse FHIR*
 
 Imports are read-only local snapshots. The app records selected fields, source identifiers and import time. It never writes to FHIR. The preview reports omitted records. Unsupported dates, excluded statuses and invalid values may be omitted. Each request is limited to 20 pages, 1,000 records and 8 MiB of decoded resource JSON. Downloads stop on conflicting pages. Selected final quantitative observations with recognized LOINC codes and matching units can appear as readings. Other resources remain reference records. They never populate an active medication or problem list automatically. Explicit retractions returned during a later import close the matching local entry while preserving history. Missing resources and other remote changes still require independent verification.
 
-**Imaging** shows study notes and FHIR ImagingStudy summaries. It opens the separately installed [OpenHealth Imaging](https://github.com/openhealth-fhir/openhealth-swift-imaging-viewer/releases) app. Select the local DICOM files there and independently check patient identity. This handoff sends no chart data and does not retrieve pixels from a PACS.
+**Imaging** opens an embedded viewer. Local files are independent of the chart. Verify patient identity before using them. For a verified clinic session the records view passes the selected series or instance to the embedded viewer in memory, checks study, series and instance UIDs, and closes the viewer when the session changes. The transport removes its temporary download after each request. Exported files can contain patient identifiers. Save edits before changing patients.
+
+For a source build, check out [OpenHealth Imaging](https://github.com/openhealth-fhir/openhealth-swift-imaging-viewer) with its submodules as a sibling named `openhealth-swift-imaging-viewer`. Run `bash scripts/engine.sh` in the viewer checkout before building the EMR. The checkout must expose the `ImagingViewerUI` product.
 
 ## Storage and recovery
 

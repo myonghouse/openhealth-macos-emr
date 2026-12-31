@@ -1,9 +1,27 @@
 import AppKit
+import ImagingViewer
+import ViewerKit
 import XCTest
 
 @testable import OpenHealthEMR
 
 final class ClinicDICOMTests: XCTestCase {
+  @MainActor func testEmbeddedStudyChecksCitedFrame() async throws {
+    let bytes = try SecondaryCapture.encode(rgba: Data(repeating: 255, count: 4096), width: 32, height: 32)
+    let fields = try await DICOMFiles.metadata(bytes)
+    func uid(_ group: UInt16, _ element: UInt16) throws -> String {
+      try XCTUnwrap(fields.first { $0.tag == [group, element] }?.value)
+    }
+    let study = try uid(32, 13), series = try uid(32, 14), sop = try uid(8, 24)
+    try ClinicDICOM.verify(bytes, study: study, series: series, sop: sop)
+    let item = try await WorkstationStudy.load(study: study, series: series, instances: [sop], frame: 1) { _ in bytes }
+    XCTAssertEqual(item.studyUID, study)
+    _ = EmbeddedImagingViewer(source: item)
+    do {
+      _ = try await WorkstationStudy.load(study: study, series: series, instances: [sop], frame: 2) { _ in bytes }
+      XCTFail("Invalid frame accepted")
+    } catch ViewerError.invalid {}
+  }
   func testReferencesAndMultipart() throws {
     XCTAssertFalse(ClinicDICOM.validUID("1../test"))
     XCTAssertFalse(ClinicDICOM.validUID("1.02.3"))

@@ -1,3 +1,4 @@
+import ImagingViewer
 import SwiftUI
 
 @MainActor struct ClinicRecordsView: View {
@@ -43,6 +44,7 @@ import SwiftUI
     case report(OHReport?)
   }
   @State private var preview: EvidencePreview?
+  @State private var viewerStudy: WorkstationStudy?
   @State private var seriesIDs: [String] = []
   @State private var detail: OHStudyDetail?
   @State private var reports = ImagingPage<OHReport>()
@@ -77,9 +79,6 @@ import SwiftUI
         if Task.isCancelled { return }
         if write { blockedModes.insert(mode) }
         switch error {
-        case ClinicDICOM.Problem.viewer:
-          self.error = t(
-            "Install the signed OpenHealth Imaging app.", "서명된 OpenHealth Imaging 앱을 설치하세요.")
         case is ClinicDICOM.Problem:
           self.error = t("DICOM unavailable or identity mismatch.", "DICOM 조회 실패 또는 검사 식별자 불일치입니다.")
         case ClinicRPC.Failure.denied: self.error = t("Access denied", "권한이 없습니다.")
@@ -690,10 +689,7 @@ import SwiftUI
           }
           ForEach(seriesIDs, id: \.self) { uid in
             Button(t("Open in viewer", "뷰어에서 열기") + " · " + uid) {
-              run { c in
-                _ = try await ViewerHandoff.shared.open(
-                  ClinicDICOM(rpc: c, study: d.study.studyUid), series: uid)
-              }
+              presentSeries(study: d.study.studyUid, series: uid)
             }
           }
           let evidence =
@@ -703,11 +699,9 @@ import SwiftUI
               t("Open referenced instance", "근거 영상 열기") + " · " + f.sopUid + " #"
                 + String(f.frameNumber)
             ) {
-              run { c in
-                _ = try await ViewerHandoff.shared.open(
-                  ClinicDICOM(rpc: c, study: d.study.studyUid), series: f.seriesUid,
-                  instance: f.sopUid)
-              }
+              presentSeries(
+                study: d.study.studyUid, series: f.seriesUid,
+                instance: f.sopUid, frame: Int(f.frameNumber))
             }.disabled(
               f.frameNumber == 0 || !ClinicDICOM.validUID(f.sopUid)
                 || !ClinicDICOM.validUID(f.seriesUid))
@@ -715,8 +709,8 @@ import SwiftUI
           if !evidence.isEmpty {
             Text(
               t(
-                "For multi-frame images, select the cited frame in the viewer.",
-                "다중 프레임 영상에서는 뷰어에서 표시한 번호의 프레임을 선택하세요.")
+                "Referenced instances open at the cited frame.",
+                "근거 영상은 지정된 프레임에서 열립니다.")
             ).font(.caption)
           }
           ForEach(d.annotations, id: \.annotationID) { a in
@@ -738,6 +732,41 @@ import SwiftUI
       }
     }
   }
+  private func presentSeries(
+    study: String, series: String, instance: String? = nil, frame: Int? = nil
+  ) {
+    run { rpc in
+      let client = ClinicDICOM(rpc: rpc, study: study)
+      let server = session.server
+      @MainActor func checkContext() throws {
+        try Task.checkCancellation()
+        guard detail?.study.studyUid == study, session.verifiedLocalID == localID,
+          session.verifiedPatientID == patientID, session.token == rpc.token,
+          session.server == server
+        else { throw ClinicDICOM.Problem.invalid }
+      }
+      try checkContext()
+      let instances: [String]
+      if let instance {
+        instances = [instance]
+      } else {
+        instances = try await client.instanceIDs(series)
+      }
+      try checkContext()
+      let result = try await WorkstationStudy.load(
+        study: study, series: series,
+        instances: instances, frame: frame
+      ) { sop in
+        try checkContext()
+        let data = try await client.verifiedInstance(series, sop: sop)
+        try checkContext()
+        return data
+      }
+      try checkContext()
+      viewerStudy = result
+    }
+  }
+
   var body: some View {
     VStack {
       HStack {
@@ -799,6 +828,20 @@ import SwiftUI
       Button(t("Discard and switch", "버리고 전환"), role: .destructive) { applySwitch(change) }
       Button(t("Cancel", "취소"), role: .cancel) {}
     }
-    .onDisappear { pending?.cancel() }
+    .sheet(item: $viewerStudy) { item in
+      if session.verifiedLocalID == localID && session.verifiedPatientID == patientID
+        && !session.token.isEmpty && detail?.study.studyUid == item.studyUID
+      {
+        EmbeddedImagingViewer(source: item)
+      }
+    }
+    .onChange(of: session.token) { _, _ in viewerStudy = nil }
+    .onChange(of: session.server) { _, _ in viewerStudy = nil }
+    .onChange(of: session.verifiedLocalID) { _, _ in viewerStudy = nil }
+    .onChange(of: session.verifiedPatientID) { _, _ in viewerStudy = nil }
+    .onDisappear {
+      pending?.cancel()
+      viewerStudy = nil
+    }
   }
 }

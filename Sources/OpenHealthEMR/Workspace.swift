@@ -239,21 +239,6 @@ enum Sheet: Identifiable {
     }
     book = next
   }
-  func viewer() {
-    guard
-      let url = NSWorkspace.shared.urlForApplication(
-        withBundleIdentifier: "us.myong.openhealth.imaging-viewer")
-    else {
-      banner = t(
-        "Install OpenHealth Imaging to open the DICOM viewer.", "OpenHealth Imaging 뷰어를 먼저 설치하세요.")
-      return
-    }
-    NSWorkspace.shared.openApplication(at: url, configuration: .init()) { _, error in
-      if error != nil {
-        Task { @MainActor in self.banner = t("Could not launch Imaging.", "뷰어 실행 실패") }
-      }
-    }
-  }
 }
 enum Fixtures {
   static func make() -> Household {
